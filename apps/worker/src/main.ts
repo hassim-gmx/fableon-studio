@@ -49,7 +49,7 @@ const activities = {
     redis,
     gateway,
     passScore: env.REVIEW_PASS_SCORE,
-    lockQuality: "high",
+    lockQuality: env.LIBRARY_LOCK_QUALITY,
   }),
 };
 const concurrency: Record<string, number> = {

@@ -55,6 +55,8 @@ export interface AppDeps {
   queuePrefix: string;
   /** Automatic attempts per model step (AUTO_RETRY_MAX). */
   maxAttempts?: number;
+  /** Final quality of approved library references (LIBRARY_LOCK_QUALITY). */
+  libraryLockQuality?: "low" | "medium" | "high";
   corsOrigins: string[];
   logLevel?: string;
   reportError?: (err: unknown) => void;
@@ -450,7 +452,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.get("/v1/projects/:projectId/library", async (req) => {
     const principal = await authenticate(req);
     const { projectId } = projectParams.parse(req.params);
-    return getLibrary(deps.db, deps.store, principal, projectId);
+    return getLibrary(
+      deps.db,
+      deps.store,
+      principal,
+      projectId,
+      deps.libraryLockQuality ?? "medium",
+    );
   });
 
   app.post("/v1/projects/:projectId/library/start", async (req, reply) => {

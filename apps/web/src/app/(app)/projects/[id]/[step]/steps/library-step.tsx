@@ -76,9 +76,11 @@ export function LibraryStep({ p }: { p: ProjectDetailDto }) {
         <div className="card pad stack">
           <h2>Draw the library</h2>
           <p className="muted">
-            {v.estimate.images} draft images at low quality, each reviewed by AI, then{" "}
-            {v.estimate.finals} final references re-drawn at full quality once you approve them. The
-            style frame comes first; everything else follows it.
+            {v.estimate.images} draft images at low quality, each reviewed by AI
+            {v.estimate.finals > 0
+              ? `, then ${v.estimate.finals} final references re-drawn at ${v.estimate.finalQuality} quality once you approve them`
+              : "; approved drafts are used as the references"}
+            . The style frame comes first; everything else follows it.
           </p>
           {!v.planApproved ? <p className="err">Approve the plan first.</p> : null}
           {start.isError ? <p className="err">{start.error.message}</p> : null}

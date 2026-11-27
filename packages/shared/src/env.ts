@@ -57,6 +57,9 @@ const coreShape = {
   BUDGET_HARD_STOP_PCT: required(pct).default(90),
 
   SENTRY_DSN: optional(url),
+
+  /** Quality of the final re-render of approved library references (low = keep the approved draft). */
+  LIBRARY_LOCK_QUALITY: required(z.enum(["low", "medium", "high"])).default("medium"),
 } as const;
 
 /** Rules that hold for every server service. */

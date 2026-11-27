@@ -18,7 +18,8 @@ export interface LibraryDeps {
   redis: Redis;
   gateway: Gateway;
   passScore: number;
-  lockQuality: "medium" | "high";
+  /** "low" keeps the approved draft as the reference (no re-render). */
+  lockQuality: "low" | "medium" | "high";
 }
 
 /** Usage tag: the style frame is shared (STYLE), everything else is LIBRARY:<slug>. */

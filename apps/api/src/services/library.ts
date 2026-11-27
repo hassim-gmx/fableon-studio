@@ -47,7 +47,7 @@ export interface LibraryView {
   started: boolean;
   planApproved: boolean;
   canEdit: boolean;
-  estimate: { images: number; finals: number; usd: number };
+  estimate: { images: number; finals: number; finalQuality: string; usd: number };
   spentUsd: number;
   assets: LibraryAssetView[];
 }
@@ -57,6 +57,7 @@ export async function getLibrary(
   store: ObjectStore,
   principal: Principal,
   projectId: string,
+  lockQuality: "low" | "medium" | "high" = "medium",
 ): Promise<LibraryView> {
   const data = await withTenant(db, principal.tenantId, async (tx) => {
     const access = await getAccess(tx, principal, projectId);
@@ -93,7 +94,9 @@ export async function getLibrary(
   const counts = libraryImageCount(data.specs);
   const usd =
     (counts.low * pricing.imageEstimateMicros(IMAGE_MODEL, "low") +
-      counts.high * pricing.imageEstimateMicros(IMAGE_MODEL, "high")) /
+      (lockQuality === "low"
+        ? 0
+        : counts.high * pricing.imageEstimateMicros(IMAGE_MODEL, lockQuality))) /
       1_000_000 +
     counts.reviews * REVIEW_ESTIMATE_USD;
 
@@ -139,7 +142,12 @@ export async function getLibrary(
     started: data.assets.length > 0,
     planApproved: data.plan?.status === "approved",
     canEdit: data.access.canEdit,
-    estimate: { images: counts.low, finals: counts.high, usd: Math.round(usd * 100) / 100 },
+    estimate: {
+      images: counts.low,
+      finals: lockQuality === "low" ? 0 : counts.high,
+      finalQuality: lockQuality,
+      usd: Math.round(usd * 100) / 100,
+    },
     spentUsd: data.spent,
     assets,
   };

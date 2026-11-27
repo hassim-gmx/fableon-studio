@@ -61,6 +61,8 @@ const app = await buildApp({
   store,
   clerkWebhookSecret: env.CLERK_WEBHOOK_SIGNING_SECRET,
   queuePrefix: env.TEMPORAL_TASK_QUEUE_PREFIX,
+  maxAttempts: 2,
+  libraryLockQuality: env.LIBRARY_LOCK_QUALITY,
   corsOrigins: [env.WEB_APP_URL],
   logLevel: env.LOG_LEVEL,
   trustProxy: env.APP_ENV !== "development",
