@@ -24,7 +24,8 @@
     "prepare": "husky",
     "format:check": "prettier --check .",
     "db:app-role": "pnpm --filter @storyforge/db run app-role",
-    "spend": "tsx scripts/spend.ts"
+    "spend": "tsx scripts/spend.ts",
+    "usage:xlsx": "tsx scripts/usage-xlsx.ts"
   },
   "devDependencies": {
     "@commitlint/cli": "19.8.1",
@@ -41,6 +42,7 @@
     "@types/pg": "8.23.1",
     "drizzle-orm": "0.45.4",
     "eslint": "9.39.5",
+    "exceljs": "4.4.0",
     "globals": "16.5.0",
     "husky": "9.1.7",
     "lint-staged": "16.4.0",
