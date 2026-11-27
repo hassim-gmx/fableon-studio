@@ -274,12 +274,28 @@ export function useLibrary(id: string) {
 function useLibraryMutation<V>(
   id: string,
   fn: (api: ReturnType<typeof useApi>, v: V) => Promise<unknown>,
+  /** Optimistic change shown the moment the button is clicked; rolled back if the call fails. */
+  optimistic?: (assets: LibraryAsset[], v: V) => LibraryAsset[],
 ) {
   const api = useApi();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (v: V) => fn(api, v),
-    onSuccess: () => {
+    onMutate: async (v: V) => {
+      if (!optimistic) return { previous: undefined };
+      await qc.cancelQueries({ queryKey: libraryKey(id) });
+      const previous = qc.getQueryData<LibraryView>(libraryKey(id));
+      if (previous)
+        qc.setQueryData<LibraryView>(libraryKey(id), {
+          ...previous,
+          assets: optimistic(previous.assets, v),
+        });
+      return { previous };
+    },
+    onError: (_err, _v, ctx) => {
+      if (ctx?.previous) qc.setQueryData(libraryKey(id), ctx.previous);
+    },
+    onSettled: () => {
       void qc.invalidateQueries({ queryKey: libraryKey(id) });
       void qc.invalidateQueries({ queryKey: qk.project(id) });
     },
@@ -291,26 +307,49 @@ export const useStartLibrary = (id: string) =>
     api(`/v1/projects/${id}/library/start`, { method: "POST", body: {} }),
   );
 
+const working = (a: LibraryAsset, note: string): LibraryAsset => ({
+  ...a,
+  status: "generating",
+  note,
+});
+
 export const useDecideAsset = (id: string) =>
   useLibraryMutation<{
     assetId: string;
     decision: "approve" | "reject";
     versionId?: string | undefined;
     comment?: string | undefined;
-  }>(id, (api, v) =>
-    api(`/v1/projects/${id}/assets/${v.assetId}/decision`, {
-      method: "POST",
-      body: {
-        decision: v.decision,
-        ...(v.versionId ? { versionId: v.versionId } : {}),
-        ...(v.comment ? { comment: v.comment } : {}),
-      },
-    }),
+  }>(
+    id,
+    (api, v) =>
+      api(`/v1/projects/${id}/assets/${v.assetId}/decision`, {
+        method: "POST",
+        body: {
+          decision: v.decision,
+          ...(v.versionId ? { versionId: v.versionId } : {}),
+          ...(v.comment ? { comment: v.comment } : {}),
+        },
+      }),
+    (assets, v) =>
+      assets.map((a) =>
+        a.id === v.assetId
+          ? working(
+              a,
+              v.decision === "approve" ? "Approved. Saving…" : "Redrawing with your change…",
+            )
+          : a,
+      ),
   );
 
 export const useApproveCategory = (id: string) =>
-  useLibraryMutation<string>(id, (api, kind) =>
-    api(`/v1/projects/${id}/library/approve-category`, { method: "POST", body: { kind } }),
+  useLibraryMutation<string>(
+    id,
+    (api, kind) =>
+      api(`/v1/projects/${id}/library/approve-category`, { method: "POST", body: { kind } }),
+    (assets, kind) =>
+      assets.map((a) =>
+        a.kind === kind && a.status === "awaiting_approval" ? working(a, "Approved. Saving…") : a,
+      ),
   );
 
 export const useUploadReference = (id: string) =>

@@ -339,11 +339,24 @@ export async function approveCategory(
       );
     return rows.map((r) => r.id);
   });
-  for (const id of ids) {
-    await signalAsset(temporal, id, { decision: "approve", memberId: principal.memberId });
-  }
+  // Show the decision first (one update), then deliver the signals in parallel.
   await markWorking(db, redis, principal, projectId, ids, APPROVING);
-  return { approved: ids.length };
+  const results = await Promise.allSettled(
+    ids.map((id) =>
+      signalAsset(temporal, id, { decision: "approve", memberId: principal.memberId }),
+    ),
+  );
+  const failed = ids.filter((_, i) => results[i]?.status === "rejected");
+  if (failed.length > 0) {
+    // Put back the ones whose workflow could not take the decision, so they can be approved again.
+    await withTenant(db, principal.tenantId, (tx) =>
+      tx
+        .update(tables.asset)
+        .set({ status: "awaiting_approval", statusNote: null })
+        .where(and(eq(tables.asset.projectId, projectId), inArray(tables.asset.id, failed))),
+    );
+  }
+  return { approved: ids.length - failed.length };
 }
 
 export async function registerUploadedReference(

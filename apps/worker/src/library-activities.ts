@@ -256,12 +256,13 @@ export function createLibraryActivities(deps: LibraryDeps): LibraryActivities {
         )
       )[0];
       if (!version?.imageKey) throw new Error("Version has no image");
-      const styleRef =
-        spec.kind === "style"
-          ? []
-          : (await refsFor(input, { ...spec, kind: "prop", dependsOn: [] })).filter(
-              (r) => r.role === "style",
-            );
+      // Reference images the reviewer compares against: the character for a face, the location
+      // for a lighting variant, and the style frame for everything.
+      const refs = spec.kind === "style" ? [] : await refsFor(input, spec);
+      const refLabel = (r: { role: string }, n: number) =>
+        r.role === "style"
+          ? `Image ${n} is the locked style frame.`
+          : `Image ${n} is the locked ${spec.kind === "environment" ? "location" : "character"} reference: the candidate must match it.`;
       const checklist = reviewChecklist(spec, bible);
       const r = await gateway.vision({
         tenantId: input.tenantId,
@@ -275,7 +276,7 @@ export function createLibraryActivities(deps: LibraryDeps): LibraryActivities {
           { role: "system", content: REVIEW_SYSTEM },
           {
             role: "user",
-            content: `Asset: ${spec.name} (${spec.kind}).\nChecklist:\n- ${checklist.join("\n- ")}\nThe first image is the candidate.${styleRef.length ? " The second image is the locked style frame." : ""}`,
+            content: `Asset: ${spec.name} (${spec.kind}).\nChecklist:\n- ${checklist.join("\n- ")}\nImage 1 is the candidate. ${refs.map((r, i) => refLabel(r, i + 2)).join(" ")}`,
           },
         ],
         images: [
@@ -283,7 +284,10 @@ export function createLibraryActivities(deps: LibraryDeps): LibraryActivities {
             key: version.imageKey,
             detail: spec.kind === "character" || spec.kind === "expression_sheet" ? "high" : "low",
           },
-          ...styleRef.map((s) => ({ key: s.key, detail: "low" as const })),
+          ...refs.map((r) => ({
+            key: r.key,
+            detail: r.role === "style" ? ("low" as const) : ("high" as const),
+          })),
         ],
         schema: assetReview,
         schemaName: "asset_review",
