@@ -1,0 +1,91 @@
+S H O T P L A N N E R · A P P R O V E D
+The Boy Who Cried Wolf
+A bored shepherd boy fools his village twice by crying “wolf!”, and on the night a real wolf comes, nobody believes him.
+3 | 17 | 13 | 73 s | 16:9 · 24 fps
+S C E N E S | S H O T S | D I A L O G U E L I N E S | R U N N I N G T I M E | F O R M AT
+Creator's intent
+A warm, hand-painted animated look. Theo is funny, not mean: his first two cries are | The ending is gentle: Mara finds Theo under the oak with her lantern. Nobody is eaten. The
+playful. The third, when the wolf is real, has to hurt. | film is about trust.
+Characters
+N A M E | R O L E | LO O K | P E R S O N A L I T Y A N D V O I C E
+Theo | The shepherd boy, 10 | Tousled chestnut-brown hair, freckles, big brown eyes; oversized mustard-yellow Bored and mischievous, but not mean. A young
+wool tunic with rolled sleeves, brown belt, olive trousers, worn leather boots; a | boy's voice; quick and cheeky, breaking when
+wooden crook taller than he is. | scared.
+Mara | The village elder, late 60s | Warm brown skin, silver hair in a low bun, small round spectacles; deep-blue | Kind, firm and wise. Low, warm, unhurried.
+shawl over a cream dress.
+Ben | The blacksmith, 40s | Broad-shouldered, short black beard; brown leather apron, rolled sleeves; usually Strong and quick to help, short-tempered when
+holding a hammer. | fooled. Deep and gruff.
+The wolf | At the forest's edge | A lean grey wolf with amber eyes; natural, not monstrous. | No voice.
+Locations
+LO C AT I O N | D E S C R I P T I O N
+Hillside pasture | A green hillside above the village: a low dry-stone wall, a lone old oak tree, white sheep, the dark forest edge on one side.
+Village square | Small stone houses with red-tiled roofs and a bell tower; Ben's anvil and forge; market awnings.
+Forest edge | Dark, dense trees where the pasture ends; where the wolf appears.
+
+S01 · The first cry Hillside pasture and village square · morning
+C H A R A C T E R S ·
+S H OT | S E C | F R A M I N G · C A M E R A | W H AT W E S E E | D I A LO G U E | E M OT I O N | S O U N D
+LO C AT I O N
+S01_SH01 | 5 | Wide | Theo | Morning on the hill. Theo sits on the | None | Bored, restless Birdsong,
+Static | Hillside pasture | stone wall among grazing sheep; the | distant
+village small below. | bells,
+sheep
+S01_SH02 | 4 | Medium | Theo | Theo flicks a pebble into the grass and THEO “Nothing ever happens up here.” | Bored | Pebble
+Static | Hillside pasture | sighs. | bored sigh, flat | lands in
+grass
+S01_SH03 | 3 | Close-up | Theo | A mischievous grin spreads across his None | Mischievous | A small
+Slow push-in | Hillside pasture | freckled face. | chuckle
+S01_SH04 | 4 | Medium | Theo | Theo stands on the wall, cups his | THEO “Wolf ! Wolf ! Help!” | Playful, | Echo
+Static, low angle | Hillside pasture | hands and shouts down the hill. | fake panic, over-acted, loud | pretending | across
+the valley
+S01_SH05 | 4 | Wide | Ben, Mara, villagers Ben drops his hammer; villagers run | BEN “Hold on, boy, we're coming!” | Alarm | Hammer
+Static | Village square | uphill, Mara at the back. | alarmed, urgent, shouted | clang,
+running
+feet
+S01_SH06 | 5 | Medium | Theo, Ben, Mara, | Villagers arrive panting to calm sheep; THEO “Got you! There's no wolf !” | Delight vs. | Panting,
+Static | villagers | Theo rolls in the grass laughing. | delighted, cheeky, laughing | annoyance | laughter
+Hillside pasture
+S01_SH07 | 4 | Close-up | Mara | Mara catches her breath and looks at MARA “Lies cost us all, Theo. Don't do it | Disappointment Wind
+Static | Hillside pasture | Theo over her spectacles.
+again.”
+firm, disappointed, quiet
+
+S02 · The second trick Hillside pasture and village square · afternoon
+C H A R A C T E R S ·
+S H OT | S E C | F R A M I N G · C A M E R A | W H AT W E S E E | D I A LO G U E | E M OT I O N | S O U N D
+LO C AT I O N
+S02_SH01 | 4 | Wide | Theo | Afternoon. Theo looks down at the | None | Mischievous Sheep,
+Static | Hillside pasture | village; the grin comes back. | wind
+S02_SH02 | 3 | Close-up | Theo | Theo shouts, hands cupped, eyes | THEO “Wolf ! The wolf is here!” | Playful | Echo
+Static | Hillside pasture | sparkling. | playful, louder than before
+S02_SH03 | 4 | Wide | Ben, villagers | Fewer villagers run; Ben follows, | BEN “Again? It had better be real this time.” | Doubt | Running
+Static | Village square | grumbling, still in his apron. | annoyed, doubtful, breathing hard | feet,
+grumbling
+S02_SH04 | 5 | Medium | Theo, Ben | No wolf. Theo laughs on the grass; Ben BEN “That's the last time, Theo.” | Anger | Theo's
+Static | Hillside pasture | throws up his hands and walks away. angry, cold, final | laughter
+fading
+
+S03 · The real wolf Hillside pasture and village square · dusk into night
+C H A R A C T E R S ·
+S H OT | S E C | F R A M I N G · C A M E R A | W H AT W E S E E | D I A LO G U E | E M OT I O N | S O U N D
+LO C AT I O N
+S03_SH01 | 5 | Wide | Theo | Dusk. Theo slumps on the wall, chin in THEO “Nothing ever happens up here.” | Bored | Evening
+Static | Hillside pasture | hand; long shadows, the oak and | muttered, bored | crickets
+village behind.
+S03_SH02 | 4 | Medium | Theo, the wolf | A lean grey wolf slips out of the forest; None | Dread | A twig
+Static, behind the | Forest edge | Theo freezes, crook in hand. | snaps
+flock
+S03_SH03 | 4 | Close-up | Theo | Theo cups his hands and screams | THEO “Wolf ! Please, this time it's real!” | Panic, | Echo, wind
+Static, eye level | Hillside pasture | toward the village, tears starting. | panicked, desperate, voice cracking | desperation
+S03_SH04 | 4 | Wide | Mara, Ben, villagers Mara and Ben glance up at the hill, | BEN “Not again. Back to work.” | Disbelief | Hammer
+Static | Village square | shake their heads and turn back to | dismissive, tired | on anvil
+work.
+S03_SH05 | 5 | Medium-wide | Theo, the wolf | Sheep scatter across the slope; Theo THEO “Help! Somebody, help!” | Fear | Bleating,
+Tracking left | Hillside pasture | runs with his crook raised; the wolf | shouting, breathless, breaking | running
+chases a lamb.
+S03_SH06 | 6 | Close-up | Theo, Mara | Night under the oak: Theo hugs his | MARA “Nobody believes a liar, even when he Regret, | Crickets,
+Static | Hillside pasture | knees, crying; Mara kneels with a | comfort | lantern
+tells the truth.”
+lantern, hand on his shoulder. | flicker
+soft, gentle, sad
+Gyan Builds AI Matrix · Script to Screen hackathon | Approved by the creator

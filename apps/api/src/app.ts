@@ -31,6 +31,7 @@ import {
   listProjects,
   updateProject,
 } from "./services/projects";
+import { approvePlan, editBibleFile, getPlan, startIntake } from "./services/plan";
 import { confirmPlannerUpload, issuePlannerUpload } from "./services/uploads";
 import { SseHub } from "./sse";
 
@@ -45,6 +46,8 @@ export interface AppDeps {
   store: ObjectStore;
   clerkWebhookSecret?: string | undefined;
   queuePrefix: string;
+  /** Automatic attempts per model step (AUTO_RETRY_MAX). */
+  maxAttempts?: number;
   corsOrigins: string[];
   logLevel?: string;
   reportError?: (err: unknown) => void;
@@ -369,7 +372,67 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         key,
         req.id,
       );
+      await startIntake(await deps.temporal(), deps.queuePrefix, deps.maxAttempts ?? 2, {
+        tenantId: principal.tenantId,
+        projectId,
+        planVersion: r.version,
+      });
       return { status: 200, body: r };
+    });
+    return reply.status(result.status).send(result.body);
+  });
+
+  // --- Plan and Production Bible ------------------------------------------------------------------
+  app.get("/v1/projects/:projectId/plan", async (req) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    const plan = await getPlan(deps.db, principal, projectId);
+    if (!plan) throw new HttpError(404, "No planner has been uploaded for this project yet.");
+    return plan;
+  });
+
+  app.put("/v1/projects/:projectId/bible/*", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    const path = (req.params as { "*": string })["*"];
+    const { json } = z.object({ json: z.record(z.string(), z.unknown()) }).parse(req.body);
+    const result = await idempotent(req, principal, "bible.edit", async () => ({
+      status: 200,
+      body: await editBibleFile(deps.db, deps.redis, principal, projectId, path, json, req.id),
+    }));
+    return reply.status(result.status).send(result.body);
+  });
+
+  app.post("/v1/projects/:projectId/plan/approve", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    const result = await idempotent(req, principal, "plan.approve", async () => ({
+      status: 202,
+      body: await approvePlan(deps.db, await deps.temporal(), principal, projectId),
+    }));
+    return reply.status(result.status).send(result.body);
+  });
+
+  /** Read the latest planner again (after a failure, or after changing the prompts). */
+  app.post("/v1/projects/:projectId/plan/retry", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    const result = await idempotent(req, principal, "plan.retry", async () => {
+      const plan = await getPlan(deps.db, principal, projectId);
+      if (!plan) throw new HttpError(404, "No planner has been uploaded for this project yet.");
+      if (!plan.canEdit)
+        throw new HttpError(403, "Only owners and editors can read the planner again.");
+      if (plan.status === "approved")
+        throw new HttpError(
+          409,
+          "The plan is approved. Upload a new planner version to change it.",
+        );
+      await startIntake(await deps.temporal(), deps.queuePrefix, deps.maxAttempts ?? 2, {
+        tenantId: principal.tenantId,
+        projectId,
+        planVersion: plan.version,
+      });
+      return { status: 202, body: { status: "reading" } };
     });
     return reply.status(result.status).send(result.body);
   });

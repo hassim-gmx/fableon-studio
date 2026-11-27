@@ -1,3 +1,4 @@
 // Entry point bundled into the Temporal workflow sandbox. Deterministic code only.
 export { helloWorkflow } from "./hello";
 export { smokeImageWorkflow } from "./smoke-image";
+export { intakeWorkflow } from "./intake";

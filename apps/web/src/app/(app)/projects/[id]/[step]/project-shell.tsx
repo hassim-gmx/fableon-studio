@@ -1,14 +1,16 @@
 "use client";
 
-import type { ProjectDetailDto, ProjectStep } from "@storyforge/shared";
+import type { ProjectStep } from "@storyforge/shared";
 import { ChevronLeft, MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { AvatarStack } from "../../../../../components/avatar";
 import { NotificationBell } from "../../../../../components/bell";
 import { ThemeButton } from "../../../../../components/theme-button";
 import { useProjectEvents } from "../../../../../lib/events";
-import { bytes, timeAgo, usd } from "../../../../../lib/format";
+import { usd } from "../../../../../lib/format";
 import { useProject } from "../../../../../lib/queries";
+import { ImportStep } from "./steps/import-step";
+import { PlanStep } from "./steps/plan-step";
 
 /** Project shell: rail with the 9 pipeline steps, top bar, and the current step's view. */
 export function ProjectShell({ id, step }: { id: string; step: ProjectStep }) {
@@ -125,55 +127,14 @@ export function ProjectShell({ id, step }: { id: string; step: ProjectStep }) {
         <section className="view">
           {step === "import" ? (
             <ImportStep p={p} />
+          ) : step === "plan" ? (
+            <PlanStep p={p} />
           ) : (
             <LockedStep label={current?.label ?? ""} meta={current?.meta ?? ""} />
           )}
         </section>
       </div>
     </div>
-  );
-}
-
-function ImportStep({ p }: { p: ProjectDetailDto }) {
-  return (
-    <>
-      <div className="vhead">
-        <div>
-          <h1>Start from your Shot Planner</h1>
-          <p>
-            StoryForge reads every character, location and shot, then writes the Production Bible
-            that every image is built from and checked against.
-          </p>
-        </div>
-      </div>
-      {p.planner ? (
-        <div className="drop">
-          <div className="pdf">PDF</div>
-          <div>
-            <h3>{p.planner.fileName}</h3>
-            <p className="muted small">
-              {bytes(p.planner.bytes)}, version {p.planner.version}, uploaded{" "}
-              {timeAgo(p.planner.uploadedAt)}.
-            </p>
-          </div>
-          <span className={`chip ${p.planner.status === "failed" ? "fail" : "info"}`}>
-            {p.planner.status === "uploaded"
-              ? "Waiting to be read"
-              : p.planner.status === "parsing"
-                ? "Reading"
-                : p.planner.status === "failed"
-                  ? "Could not read"
-                  : "Read"}
-          </span>
-        </div>
-      ) : (
-        <div className="empty">No planner yet. Upload the Shot Planner PDF to start.</div>
-      )}
-      <p className="small muted" style={{ marginTop: 16 }}>
-        Reading the planner and checking it against its header counts arrives in the next build
-        step.
-      </p>
-    </>
   );
 }
 

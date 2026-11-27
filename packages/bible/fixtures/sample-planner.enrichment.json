@@ -1,0 +1,582 @@
+{
+  "characters": [
+    {
+      "id": "theo",
+      "mustHave": [
+        "Tousled chestnut-brown hair",
+        "Freckles across his face",
+        "Big brown eyes",
+        "Oversized mustard-yellow wool tunic",
+        "Rolled tunic sleeves",
+        "Brown belt",
+        "Olive trousers",
+        "Worn leather boots",
+        "Wooden shepherd's crook taller than he is"
+      ],
+      "mustNot": [
+        "Neat hair or a different hair color",
+        "Adult proportions",
+        "Fitted tunic or unrolled sleeves",
+        "A cruel or sneering grin"
+      ],
+      "signatureProps": ["Wooden shepherd's crook"],
+      "expressions": [
+        {
+          "key": "bored",
+          "label": "Bored",
+          "description": "Heavy eyelids and a slack mouth, whether sighing or muttering.",
+          "shots": ["S01_SH01", "S01_SH02", "S03_SH01"]
+        },
+        {
+          "key": "mischievous-grin",
+          "label": "Mischievous grin",
+          "description": "A cheeky grin spreads across his freckled cheeks as his eyes brighten.",
+          "shots": ["S01_SH03", "S02_SH01"]
+        },
+        {
+          "key": "playful-shout",
+          "label": "Playful shout",
+          "description": "A wide-open shout and exaggerated brows play at alarm, but his eyes sparkle.",
+          "shots": ["S01_SH04", "S02_SH02"]
+        },
+        {
+          "key": "cheeky-laughter",
+          "label": "Cheeky laughter",
+          "description": "An open, delighted laugh lifts his cheeks and squeezes his eyes nearly shut.",
+          "shots": ["S01_SH06", "S02_SH04"]
+        },
+        {
+          "key": "frozen-dread",
+          "label": "Frozen dread",
+          "description": "Eyes fixed wide on the wolf, brows raised and mouth slightly parted.",
+          "shots": ["S03_SH02"]
+        },
+        {
+          "key": "desperate-panic",
+          "label": "Desperate panic",
+          "description": "Wet, wide eyes and drawn-up brows frame a strained, open-mouthed plea.",
+          "shots": ["S03_SH03", "S03_SH05"]
+        },
+        {
+          "key": "tearful-regret",
+          "label": "Tearful regret",
+          "description": "His gaze drops, inner brows pinch upward and his mouth trembles as he cries.",
+          "shots": ["S03_SH06"]
+        }
+      ]
+    },
+    {
+      "id": "mara",
+      "mustHave": [
+        "Warm brown skin",
+        "Silver hair",
+        "Low bun",
+        "Small round spectacles",
+        "Deep-blue shawl",
+        "Cream dress beneath the shawl"
+      ],
+      "mustNot": [
+        "Dark hair or a high bun",
+        "Oversized or angular spectacles",
+        "A harsh, scolding sneer"
+      ],
+      "signatureProps": ["Lantern"],
+      "expressions": [
+        {
+          "key": "firm-disappointment",
+          "label": "Firm disappointment",
+          "description": "A steady gaze and gently pressed lips convey disapproval without anger.",
+          "shots": ["S01_SH06", "S01_SH07"]
+        },
+        {
+          "key": "weary-disbelief",
+          "label": "Weary disbelief",
+          "description": "A brief upward glance and narrowed eyes show she does not believe the call.",
+          "shots": ["S03_SH04"]
+        },
+        {
+          "key": "sad-reassurance",
+          "label": "Sad reassurance",
+          "description": "Soft eyes, slightly lifted inner brows and a relaxed mouth make her sadness comforting.",
+          "shots": ["S03_SH06"]
+        }
+      ]
+    },
+    {
+      "id": "ben",
+      "mustHave": [
+        "Broad shoulders",
+        "Short beard",
+        "Black beard color",
+        "Brown apron",
+        "Leather apron texture",
+        "Rolled sleeves"
+      ],
+      "mustNot": [
+        "Long beard or clean-shaven face",
+        "Fabric apron or full-length sleeves",
+        "Hammer still in hand immediately after the drop"
+      ],
+      "signatureProps": ["Blacksmith's hammer"],
+      "expressions": [
+        {
+          "key": "urgent-alarm",
+          "label": "Urgent alarm",
+          "description": "Raised brows and a wide-open mouth give his shout an immediate sense of urgency.",
+          "shots": ["S01_SH05"]
+        },
+        {
+          "key": "irritated-doubt",
+          "label": "Irritated doubt",
+          "description": "A furrowed brow and tight, crooked mouth show his patience wearing thin.",
+          "shots": ["S01_SH06", "S02_SH03"]
+        },
+        {
+          "key": "cold-anger",
+          "label": "Cold anger",
+          "description": "A hard stare and set jaw make the warning feel final.",
+          "shots": ["S02_SH04"]
+        },
+        {
+          "key": "tired-dismissal",
+          "label": "Tired dismissal",
+          "description": "Heavy lids and a flat mouth make his disbelief weary rather than startled.",
+          "shots": ["S03_SH04"]
+        }
+      ]
+    },
+    {
+      "id": "wolf",
+      "mustHave": [
+        "Lean build",
+        "Grey coat",
+        "Amber eyes",
+        "Natural quadruped stance",
+        "Natural wolf muzzle and ears",
+        "Realistic paw and tail proportions"
+      ],
+      "mustNot": [
+        "Bulky monster silhouette",
+        "Glowing supernatural eyes",
+        "Humanlike facial expressions or gestures"
+      ],
+      "signatureProps": [],
+      "expressions": []
+    },
+    {
+      "id": "villagers",
+      "mustHave": [
+        "Small recurring group of familiar silhouettes",
+        "Muted earth-tone work clothes",
+        "Plain shirts and tunics",
+        "Simple trousers and skirts",
+        "Practical leather footwear",
+        "Occasional plain market apron"
+      ],
+      "mustNot": [
+        "Modern clothing or accessories",
+        "A crowd larger on the second run than the first",
+        "Distracting costumes that compete with the leads"
+      ],
+      "signatureProps": [],
+      "expressions": []
+    }
+  ],
+  "locations": [
+    {
+      "id": "hillside-pasture",
+      "landmarks": [
+        "Low dry-stone wall",
+        "Lone old oak",
+        "Village visible downhill from the open slope",
+        "Dark forest boundary along one side"
+      ],
+      "layout": "The wall and oak anchor the open grazing slope, with the village below and the forest bordering one side.",
+      "lighting": [
+        {
+          "timeOfDay": "morning",
+          "description": "Soft warm daylight keeps the green grass, white sheep and dry stone distinct."
+        },
+        {
+          "timeOfDay": "afternoon",
+          "description": "Warmer, fuller daylight gives the slope and wall more defined shadows than in the morning."
+        },
+        {
+          "timeOfDay": "dusk",
+          "description": "Fading horizon warmth gives way to cool fill and long shadows across the wall, oak and slope."
+        },
+        {
+          "timeOfDay": "night",
+          "description": "Cool darkness under the oak surrounds a small amber lantern pool on Theo, Mara and the nearby ground."
+        }
+      ]
+    },
+    {
+      "id": "village-square",
+      "landmarks": [
+        "Stone houses with red-tiled roofs",
+        "Bell tower",
+        "Ben's forge and anvil",
+        "Market awnings"
+      ],
+      "layout": "Stone houses and awnings frame an open square with fixed positions for the forge, anvil and bell tower and a clear route uphill.",
+      "lighting": [
+        {
+          "timeOfDay": "morning",
+          "description": "Soft warm daylight touches the roofs and open square, leaving shade under the awnings."
+        },
+        {
+          "timeOfDay": "afternoon",
+          "description": "Fuller warm daylight separates the red tiles and pale stone from deeper awning shade."
+        },
+        {
+          "timeOfDay": "dusk",
+          "description": "Cool fading ambient light keeps the forge and anvil readable as the square darkens."
+        }
+      ]
+    },
+    {
+      "id": "forest-edge",
+      "landmarks": [
+        "Dense front rank of dark trees",
+        "The break in the treeline where the wolf emerges"
+      ],
+      "layout": "Open pasture meets dense woods, with the flock on the grass and the wolf emerging from the shadowed treeline.",
+      "lighting": [
+        {
+          "timeOfDay": "dusk",
+          "description": "Dim sky light holds the pasture and flock readable against the deeper shade at the treeline."
+        }
+      ]
+    }
+  ],
+  "shots": [
+    {
+      "id": "S01_SH01",
+      "timeOfDay": "morning",
+      "angle": null,
+      "moving": false,
+      "endFrame": false,
+      "faces": [
+        {
+          "character": "theo",
+          "expression": "bored"
+        }
+      ]
+    },
+    {
+      "id": "S01_SH02",
+      "timeOfDay": "morning",
+      "angle": null,
+      "moving": false,
+      "endFrame": true,
+      "faces": [
+        {
+          "character": "theo",
+          "expression": "bored"
+        }
+      ]
+    },
+    {
+      "id": "S01_SH03",
+      "timeOfDay": "morning",
+      "angle": null,
+      "moving": true,
+      "endFrame": true,
+      "faces": [
+        {
+          "character": "theo",
+          "expression": "mischievous-grin"
+        }
+      ]
+    },
+    {
+      "id": "S01_SH04",
+      "timeOfDay": "morning",
+      "angle": "low angle",
+      "moving": false,
+      "endFrame": true,
+      "faces": [
+        {
+          "character": "theo",
+          "expression": "playful-shout"
+        }
+      ]
+    },
+    {
+      "id": "S01_SH05",
+      "timeOfDay": "morning",
+      "angle": null,
+      "moving": false,
+      "endFrame": true,
+      "faces": [
+        {
+          "character": "ben",
+          "expression": "urgent-alarm"
+        }
+      ]
+    },
+    {
+      "id": "S01_SH06",
+      "timeOfDay": "morning",
+      "angle": null,
+      "moving": false,
+      "endFrame": true,
+      "faces": [
+        {
+          "character": "theo",
+          "expression": "cheeky-laughter"
+        },
+        {
+          "character": "ben",
+          "expression": "irritated-doubt"
+        },
+        {
+          "character": "mara",
+          "expression": "firm-disappointment"
+        }
+      ]
+    },
+    {
+      "id": "S01_SH07",
+      "timeOfDay": "morning",
+      "angle": null,
+      "moving": false,
+      "endFrame": true,
+      "faces": [
+        {
+          "character": "mara",
+          "expression": "firm-disappointment"
+        }
+      ]
+    },
+    {
+      "id": "S02_SH01",
+      "timeOfDay": "afternoon",
+      "angle": null,
+      "moving": false,
+      "endFrame": true,
+      "faces": [
+        {
+          "character": "theo",
+          "expression": "mischievous-grin"
+        }
+      ]
+    },
+    {
+      "id": "S02_SH02",
+      "timeOfDay": "afternoon",
+      "angle": null,
+      "moving": false,
+      "endFrame": false,
+      "faces": [
+        {
+          "character": "theo",
+          "expression": "playful-shout"
+        }
+      ]
+    },
+    {
+      "id": "S02_SH03",
+      "timeOfDay": "afternoon",
+      "angle": null,
+      "moving": false,
+      "endFrame": true,
+      "faces": [
+        {
+          "character": "ben",
+          "expression": "irritated-doubt"
+        }
+      ]
+    },
+    {
+      "id": "S02_SH04",
+      "timeOfDay": "afternoon",
+      "angle": null,
+      "moving": false,
+      "endFrame": true,
+      "faces": [
+        {
+          "character": "theo",
+          "expression": "cheeky-laughter"
+        },
+        {
+          "character": "ben",
+          "expression": "cold-anger"
+        }
+      ]
+    },
+    {
+      "id": "S03_SH01",
+      "timeOfDay": "dusk",
+      "angle": null,
+      "moving": false,
+      "endFrame": false,
+      "faces": [
+        {
+          "character": "theo",
+          "expression": "bored"
+        }
+      ]
+    },
+    {
+      "id": "S03_SH02",
+      "timeOfDay": "dusk",
+      "angle": "behind the flock",
+      "moving": false,
+      "endFrame": true,
+      "faces": [
+        {
+          "character": "theo",
+          "expression": "frozen-dread"
+        }
+      ]
+    },
+    {
+      "id": "S03_SH03",
+      "timeOfDay": "dusk",
+      "angle": "eye level",
+      "moving": false,
+      "endFrame": true,
+      "faces": [
+        {
+          "character": "theo",
+          "expression": "desperate-panic"
+        }
+      ]
+    },
+    {
+      "id": "S03_SH04",
+      "timeOfDay": "dusk",
+      "angle": null,
+      "moving": false,
+      "endFrame": true,
+      "faces": [
+        {
+          "character": "mara",
+          "expression": "weary-disbelief"
+        },
+        {
+          "character": "ben",
+          "expression": "tired-dismissal"
+        }
+      ]
+    },
+    {
+      "id": "S03_SH05",
+      "timeOfDay": "dusk",
+      "angle": null,
+      "moving": true,
+      "endFrame": true,
+      "faces": [
+        {
+          "character": "theo",
+          "expression": "desperate-panic"
+        }
+      ]
+    },
+    {
+      "id": "S03_SH06",
+      "timeOfDay": "night",
+      "angle": null,
+      "moving": false,
+      "endFrame": true,
+      "faces": [
+        {
+          "character": "theo",
+          "expression": "tearful-regret"
+        },
+        {
+          "character": "mara",
+          "expression": "sad-reassurance"
+        }
+      ]
+    }
+  ],
+  "continuity": [
+    {
+      "subject": "Theo's wardrobe and crook",
+      "state": "Same mustard wool tunic, brown belt, olive trousers, boots and tall wooden crook throughout.",
+      "fromShot": "S01_SH01",
+      "note": "Keep the crook's height and silhouette fixed whenever visible. Do not put it in either hand during the cupped-hand cries."
+    },
+    {
+      "subject": "Ben's apron and hammer",
+      "state": "Ben drops the hammer in the square before running uphill.",
+      "fromShot": "S01_SH05",
+      "note": "Keep the hammer out of his hands on arrival in S01_SH06. Keep his apron on for the afternoon run. The hammer is back at the anvil for S03_SH04."
+    },
+    {
+      "subject": "Mara's wardrobe",
+      "state": "Silver low bun, round spectacles, deep-blue shawl and cream dress stay unchanged.",
+      "fromShot": "S01_SH05",
+      "note": "In S01_SH07 she looks over her spectacles; she does not remove them."
+    },
+    {
+      "subject": "Village turnout",
+      "state": "The first cry brings the larger group, with Mara at the back.",
+      "fromShot": "S01_SH05",
+      "note": "Use fewer villagers in S02_SH03. In S03_SH04 Mara and Ben turn back to work instead of setting off."
+    },
+    {
+      "subject": "Theo's crook during the encounter",
+      "state": "In hand at the treeline, out of his cupped hands on the close-up cry, then raised as he runs.",
+      "fromShot": "S03_SH02",
+      "note": "No grip side is specified; once chosen, match it between S03_SH02 and S03_SH05. In the final shot his arms hug his knees."
+    },
+    {
+      "subject": "Theo's tears",
+      "state": "Tears begin during the real cry.",
+      "fromShot": "S03_SH03",
+      "note": "Keep his eyes wet in the running shot and his face visibly tearful under the oak."
+    },
+    {
+      "subject": "Dusk-to-night light",
+      "state": "Dusk holds through the chase; full night first appears under the oak.",
+      "fromShot": "S03_SH01",
+      "note": "Match the fading ambient light across the treeline, hill and square before the cut to night."
+    },
+    {
+      "subject": "Mara's lantern",
+      "state": "Lit in the final shot only, held as she kneels under the oak.",
+      "fromShot": "S03_SH06",
+      "note": "Hold the lantern in one hand and rest the other on Theo's shoulder. Match those sides across keyframes and keep the light pool centered on the lantern."
+    }
+  ],
+  "style": {
+    "palette": [
+      "mustard yellow",
+      "chestnut brown",
+      "olive green",
+      "cream",
+      "brick red",
+      "deep blue",
+      "lantern amber"
+    ],
+    "texture": "Warm hand-painted surfaces with soft brush grain; distinguish wool, leather, dry stone and bark without photoreal detail.",
+    "lineWeight": "Soft, varied contours, slightly stronger on foreground characters and lighter or lost in distant scenery.",
+    "lighting": "Warm painted daylight, long cool dusk shadows and a small amber lantern pool against the blue night."
+  },
+  "storyRules": [
+    {
+      "rule": "No wolf appears during either false alarm; the real wolf first emerges in S03_SH02.",
+      "kind": "hard"
+    },
+    {
+      "rule": "Nobody is eaten. Show the lamb being chased, not caught or injured.",
+      "kind": "hard"
+    },
+    {
+      "rule": "The wolf is a natural animal, not a monster, and has no voice.",
+      "kind": "hard"
+    },
+    {
+      "rule": "Theo's first two cries are playful rather than cruel. The third must read as genuine fear: no sparkle or grin, and his voice breaks.",
+      "kind": "expression"
+    },
+    {
+      "rule": "Keep the final beat gentle and focused on trust: Mara finds Theo under the oak and comforts him without shaming him.",
+      "kind": "style"
+    }
+  ]
+}

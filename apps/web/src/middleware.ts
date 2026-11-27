@@ -1,10 +1,10 @@
-import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { clerkMiddleware } from "@clerk/nextjs/server";
 
-const isPublic = createRouteMatcher(["/sign-in(.*)", "/sign-up(.*)"]);
+const PUBLIC = /^\/(sign-in|sign-up)(\/|$)/;
 
 /** Every page except sign-in and sign-up needs a signed-in user. */
 export default clerkMiddleware(async (auth, req) => {
-  if (!isPublic(req)) await auth.protect();
+  if (!PUBLIC.test(req.nextUrl.pathname)) await auth.protect();
 });
 
 export const config = {

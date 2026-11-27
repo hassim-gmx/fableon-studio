@@ -23,6 +23,22 @@ let app: FastifyInstance;
 let db: DbHandle;
 let redis: Redis;
 let key = 0;
+const startedWorkflows: { type: string; workflowId: string; args: unknown[] }[] = [];
+const signals: { workflowId: string; name: string; arg: unknown }[] = [];
+const fakeTemporal = {
+  workflow: {
+    start: (type: string, opts: { workflowId: string; args: unknown[] }) => {
+      startedWorkflows.push({ type, workflowId: opts.workflowId, args: opts.args });
+      return Promise.resolve({});
+    },
+    getHandle: (workflowId: string) => ({
+      signal: (name: string, arg: unknown) => {
+        signals.push({ workflowId, name, arg });
+        return Promise.resolve();
+      },
+    }),
+  },
+} as unknown as TemporalClient;
 
 const as = (user: string, tenant: string = SEED.tenantId, role?: "admin" | "member") => ({
   "x-dev-tenant-id": tenant,
@@ -39,8 +55,7 @@ beforeAll(async () => {
     db: db.db,
     redis,
     redisSub: new Redis(REDIS_URL),
-    temporal: () =>
-      Promise.reject<TemporalClient>(new Error("Temporal is not used in these tests")),
+    temporal: () => Promise.resolve(fakeTemporal),
     auth: devAuthenticator(directory),
     directory,
     store: new ObjectStore({
@@ -366,5 +381,112 @@ describe("Clerk webhooks", () => {
       await app.inject({ url: `/v1/projects/${projectId}`, headers: as("user_seed_kavin") })
     ).json<ProjectDetailDto>();
     expect(p.team.some((t) => t.id === arun)).toBe(false);
+  });
+});
+
+describe("plan and Production Bible", () => {
+  let projectId: string;
+
+  beforeAll(async () => {
+    projectId = await createWithPlanner("Bible check");
+    // Simulate a finished intake: the recorded sample-planner output, written as the worker does.
+    const { buildBible, enrichment, plannerDoc, validatePlan } = await import("@storyforge/bible");
+    const read = async (f: string): Promise<unknown> =>
+      JSON.parse(
+        await readFile(new URL(`../../../packages/bible/fixtures/${f}`, import.meta.url), "utf8"),
+      );
+    const plan = plannerDoc.parse(await read("sample-planner.plan.json"));
+    const report = validatePlan(plan);
+    const files = buildBible(plan, enrichment.parse(await read("sample-planner.enrichment.json")), {
+      acceptedExtras: report.suggestedExtras,
+    });
+    const { syncScenesAndShots, tables, withTenant, writeBibleFiles } =
+      await import("@storyforge/db");
+    const { eq } = await import("drizzle-orm");
+    await withTenant(db.db, SEED.tenantId, async (tx) => {
+      await writeBibleFiles(tx, { tenantId: SEED.tenantId, projectId, files, memberId: null });
+      await syncScenesAndShots(tx, { tenantId: SEED.tenantId, projectId, files });
+      await tx
+        .update(tables.plan)
+        .set({
+          status: "parsed",
+          parsedJson: plan,
+          validationJson: { report },
+          headerCounts: { scenes: 3, shots: 17, dialogueLines: 13, runtimeSeconds: 73 },
+        })
+        .where(eq(tables.plan.projectId, projectId));
+    });
+  });
+
+  it("returns the validation report and every Bible file", async () => {
+    const res = await app.inject({
+      url: `/v1/projects/${projectId}/plan`,
+      headers: as("user_seed_meera"),
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json<{
+      status: string;
+      summary: { expressions: number; keyframes: number };
+      bible: Record<string, unknown>;
+      report: { ok: boolean };
+    }>();
+    expect(body).toMatchObject({
+      status: "parsed",
+      report: { ok: true },
+      summary: { expressions: 14, keyframes: 19 },
+    });
+    expect(Object.keys(body.bible)).toHaveLength(31);
+    const detail = (
+      await app.inject({ url: `/v1/projects/${projectId}`, headers: as("user_seed_kavin") })
+    ).json<ProjectDetailDto>();
+    expect(detail).toMatchObject({
+      currentStep: "plan",
+      needsMyReview: true,
+      summary: "3 scenes, 17 shots, 73 s",
+    });
+  });
+
+  it("versions an edit and ignores an unchanged save", async () => {
+    const plan = (
+      await app.inject({ url: `/v1/projects/${projectId}/plan`, headers: as("user_seed_kavin") })
+    ).json<{ bible: Record<string, { version: number; json: Record<string, unknown> }> }>();
+    const theo = plan.bible["characters/theo"];
+    expect(theo?.version).toBe(1);
+    const edit = (json: unknown, user = "user_seed_kavin") =>
+      app.inject({
+        method: "PUT",
+        url: `/v1/projects/${projectId}/bible/characters/theo`,
+        headers: { ...as(user), ...idem() },
+        payload: { json },
+      });
+    expect((await edit({ ...theo?.json, mustNot: ["Modern clothing"] })).json()).toEqual({
+      version: 2,
+      changed: true,
+    });
+    expect((await edit({ ...theo?.json, mustNot: ["Modern clothing"] })).json()).toEqual({
+      version: 2,
+      changed: false,
+    });
+    expect((await edit({ ...theo?.json, mustHave: "not a list" })).statusCode).toBe(422);
+    expect((await edit(theo?.json, "user_seed_meera")).statusCode).toBe(403);
+  });
+
+  it("approves through the intake workflow signal", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/plan/approve`,
+      headers: { ...as("user_seed_kavin"), ...idem() },
+    });
+    expect(res.statusCode).toBe(202);
+    expect(signals.at(-1)).toMatchObject({
+      workflowId: `intake-${projectId}`,
+      name: "approvePlan",
+    });
+    const notOwner = await app.inject({
+      method: "POST",
+      url: `/v1/projects/${projectId}/plan/approve`,
+      headers: { ...as("user_seed_meera"), ...idem() },
+    });
+    expect(notOwner.statusCode).toBe(403);
   });
 });

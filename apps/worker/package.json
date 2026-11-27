@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@storyforge/bible": "workspace:*",
     "@storyforge/db": "workspace:*",
     "@storyforge/gateway": "workspace:*",
     "@storyforge/server-kit": "workspace:*",
@@ -21,6 +22,7 @@
     "@temporalio/workflow": "1.27.0",
     "drizzle-orm": "0.45.4",
     "ioredis": "5.11.1",
+    "pdfjs-dist": "4.10.38",
     "pino": "9.14.0",
     "zod": "4.6.7"
   },

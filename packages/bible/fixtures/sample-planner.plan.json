@@ -1,0 +1,335 @@
+{
+  "title": "The Boy Who Cried Wolf",
+  "logline": "A bored shepherd boy fools his village twice by crying “wolf!”, and on the night a real wolf comes, nobody believes him.",
+  "intent": "A warm, hand-painted animated look. Theo is funny, not mean: his first two cries are playful. The third, when the wolf is real, has to hurt. The ending is gentle: Mara finds Theo under the oak with her lantern. Nobody is eaten. The film is about trust.",
+  "header": {
+    "scenes": 3,
+    "shots": 17,
+    "dialogueLines": 13,
+    "runtimeSeconds": 73,
+    "aspect": "16:9",
+    "fps": 24
+  },
+  "characters": [
+    {
+      "name": "Theo",
+      "role": "The shepherd boy, 10",
+      "look": "Tousled chestnut-brown hair, freckles, big brown eyes; oversized mustard-yellow wool tunic with rolled sleeves, brown belt, olive trousers, worn leather boots; a wooden crook taller than he is.",
+      "personality": "Bored and mischievous, but not mean. A young boy's voice; quick and cheeky, breaking when scared."
+    },
+    {
+      "name": "Mara",
+      "role": "The village elder, late 60s",
+      "look": "Warm brown skin, silver hair in a low bun, small round spectacles; deep-blue shawl over a cream dress.",
+      "personality": "Kind, firm and wise. Low, warm, unhurried."
+    },
+    {
+      "name": "Ben",
+      "role": "The blacksmith, 40s",
+      "look": "Broad-shouldered, short black beard; brown leather apron, rolled sleeves; usually holding a hammer.",
+      "personality": "Strong and quick to help, short-tempered when fooled. Deep and gruff."
+    },
+    {
+      "name": "The wolf",
+      "role": "At the forest's edge",
+      "look": "A lean grey wolf with amber eyes; natural, not monstrous.",
+      "personality": "No voice."
+    }
+  ],
+  "locations": [
+    {
+      "name": "Hillside pasture",
+      "description": "A green hillside above the village: a low dry-stone wall, a lone old oak tree, white sheep, the dark forest edge on one side."
+    },
+    {
+      "name": "Village square",
+      "description": "Small stone houses with red-tiled roofs and a bell tower; Ben's anvil and forge; market awnings."
+    },
+    {
+      "name": "Forest edge",
+      "description": "Dark, dense trees where the pasture ends; where the wolf appears."
+    }
+  ],
+  "scenes": [
+    {
+      "id": "S01",
+      "name": "The first cry",
+      "setting": "Hillside pasture and village square",
+      "timeOfDay": "morning",
+      "shots": [
+        {
+          "id": "S01_SH01",
+          "seconds": 5,
+          "framing": "Wide",
+          "camera": "Static",
+          "cast": ["Theo"],
+          "location": "Hillside pasture",
+          "action": "Morning on the hill. Theo sits on the stone wall among grazing sheep; the village small below.",
+          "dialogue": null,
+          "emotion": "Bored, restless",
+          "sound": "Birdsong, distant bells, sheep"
+        },
+        {
+          "id": "S01_SH02",
+          "seconds": 4,
+          "framing": "Medium",
+          "camera": "Static",
+          "cast": ["Theo"],
+          "location": "Hillside pasture",
+          "action": "Theo flicks a pebble into the grass and sighs.",
+          "dialogue": {
+            "speaker": "Theo",
+            "line": "Nothing ever happens up here.",
+            "delivery": "bored sigh, flat"
+          },
+          "emotion": "Bored",
+          "sound": "Pebble lands in grass"
+        },
+        {
+          "id": "S01_SH03",
+          "seconds": 3,
+          "framing": "Close-up",
+          "camera": "Slow push-in",
+          "cast": ["Theo"],
+          "location": "Hillside pasture",
+          "action": "A mischievous grin spreads across his freckled face.",
+          "dialogue": null,
+          "emotion": "Mischievous",
+          "sound": "A small chuckle"
+        },
+        {
+          "id": "S01_SH04",
+          "seconds": 4,
+          "framing": "Medium",
+          "camera": "Static, low angle",
+          "cast": ["Theo"],
+          "location": "Hillside pasture",
+          "action": "Theo stands on the wall, cups his hands and shouts down the hill.",
+          "dialogue": {
+            "speaker": "Theo",
+            "line": "Wolf ! Wolf ! Help!",
+            "delivery": "fake panic, over-acted, loud"
+          },
+          "emotion": "Playful, pretending",
+          "sound": "Echo across the valley"
+        },
+        {
+          "id": "S01_SH05",
+          "seconds": 4,
+          "framing": "Wide",
+          "camera": "Static",
+          "cast": ["Ben", "Mara", "villagers"],
+          "location": "Village square",
+          "action": "Ben drops his hammer; villagers run uphill, Mara at the back.",
+          "dialogue": {
+            "speaker": "Ben",
+            "line": "Hold on, boy, we're coming!",
+            "delivery": "alarmed, urgent, shouted"
+          },
+          "emotion": "Alarm",
+          "sound": "Hammer clang, running feet"
+        },
+        {
+          "id": "S01_SH06",
+          "seconds": 5,
+          "framing": "Medium",
+          "camera": "Static",
+          "cast": ["Theo", "Ben", "Mara", "villagers"],
+          "location": "Hillside pasture",
+          "action": "Villagers arrive panting to calm sheep; Theo rolls in the grass laughing.",
+          "dialogue": {
+            "speaker": "Theo",
+            "line": "Got you! There's no wolf !",
+            "delivery": "delighted, cheeky, laughing"
+          },
+          "emotion": "Delight vs. annoyance",
+          "sound": "Panting, laughter"
+        },
+        {
+          "id": "S01_SH07",
+          "seconds": 4,
+          "framing": "Close-up",
+          "camera": "Static",
+          "cast": ["Mara"],
+          "location": "Hillside pasture",
+          "action": "Mara catches her breath and looks at Theo over her spectacles.",
+          "dialogue": {
+            "speaker": "Mara",
+            "line": "Lies cost us all, Theo. Don't do it again.",
+            "delivery": "firm, disappointed, quiet"
+          },
+          "emotion": "Disappointment",
+          "sound": "Wind"
+        }
+      ]
+    },
+    {
+      "id": "S02",
+      "name": "The second trick",
+      "setting": "Hillside pasture and village square",
+      "timeOfDay": "afternoon",
+      "shots": [
+        {
+          "id": "S02_SH01",
+          "seconds": 4,
+          "framing": "Wide",
+          "camera": "Static",
+          "cast": ["Theo"],
+          "location": "Hillside pasture",
+          "action": "Afternoon. Theo looks down at the village; the grin comes back.",
+          "dialogue": null,
+          "emotion": "Mischievous",
+          "sound": "Sheep, wind"
+        },
+        {
+          "id": "S02_SH02",
+          "seconds": 3,
+          "framing": "Close-up",
+          "camera": "Static",
+          "cast": ["Theo"],
+          "location": "Hillside pasture",
+          "action": "Theo shouts, hands cupped, eyes sparkling.",
+          "dialogue": {
+            "speaker": "Theo",
+            "line": "Wolf ! The wolf is here!",
+            "delivery": "playful, louder than before"
+          },
+          "emotion": "Playful",
+          "sound": "Echo"
+        },
+        {
+          "id": "S02_SH03",
+          "seconds": 4,
+          "framing": "Wide",
+          "camera": "Static",
+          "cast": ["Ben", "villagers"],
+          "location": "Village square",
+          "action": "Fewer villagers run; Ben follows, grumbling, still in his apron.",
+          "dialogue": {
+            "speaker": "Ben",
+            "line": "Again? It had better be real this time.",
+            "delivery": "annoyed, doubtful, breathing hard"
+          },
+          "emotion": "Doubt",
+          "sound": "Running feet, grumbling"
+        },
+        {
+          "id": "S02_SH04",
+          "seconds": 5,
+          "framing": "Medium",
+          "camera": "Static",
+          "cast": ["Theo", "Ben"],
+          "location": "Hillside pasture",
+          "action": "No wolf. Theo laughs on the grass; Ben throws up his hands and walks away.",
+          "dialogue": {
+            "speaker": "Ben",
+            "line": "That's the last time, Theo.",
+            "delivery": "angry, cold, final"
+          },
+          "emotion": "Anger",
+          "sound": "Theo's laughter fading"
+        }
+      ]
+    },
+    {
+      "id": "S03",
+      "name": "The real wolf",
+      "setting": "Hillside pasture and village square",
+      "timeOfDay": "dusk into night",
+      "shots": [
+        {
+          "id": "S03_SH01",
+          "seconds": 5,
+          "framing": "Wide",
+          "camera": "Static",
+          "cast": ["Theo"],
+          "location": "Hillside pasture",
+          "action": "Dusk. Theo slumps on the wall, chin in hand; long shadows, the oak and village behind.",
+          "dialogue": {
+            "speaker": "Theo",
+            "line": "Nothing ever happens up here.",
+            "delivery": "muttered, bored"
+          },
+          "emotion": "Bored",
+          "sound": "Evening crickets"
+        },
+        {
+          "id": "S03_SH02",
+          "seconds": 4,
+          "framing": "Medium",
+          "camera": "Static, behind the flock",
+          "cast": ["Theo", "the wolf"],
+          "location": "Forest edge",
+          "action": "A lean grey wolf slips out of the forest; Theo freezes, crook in hand.",
+          "dialogue": null,
+          "emotion": "Dread",
+          "sound": "A twig snaps"
+        },
+        {
+          "id": "S03_SH03",
+          "seconds": 4,
+          "framing": "Close-up",
+          "camera": "Static, eye level",
+          "cast": ["Theo"],
+          "location": "Hillside pasture",
+          "action": "Theo cups his hands and screams toward the village, tears starting.",
+          "dialogue": {
+            "speaker": "Theo",
+            "line": "Wolf ! Please, this time it's real!",
+            "delivery": "panicked, desperate, voice cracking"
+          },
+          "emotion": "Panic, desperation",
+          "sound": "Echo, wind"
+        },
+        {
+          "id": "S03_SH04",
+          "seconds": 4,
+          "framing": "Wide",
+          "camera": "Static",
+          "cast": ["Mara", "Ben", "villagers"],
+          "location": "Village square",
+          "action": "Mara and Ben glance up at the hill, shake their heads and turn back to work.",
+          "dialogue": {
+            "speaker": "Ben",
+            "line": "Not again. Back to work.",
+            "delivery": "dismissive, tired"
+          },
+          "emotion": "Disbelief",
+          "sound": "Hammer on anvil"
+        },
+        {
+          "id": "S03_SH05",
+          "seconds": 5,
+          "framing": "Medium-wide",
+          "camera": "Tracking left",
+          "cast": ["Theo", "the wolf"],
+          "location": "Hillside pasture",
+          "action": "Sheep scatter across the slope; Theo runs with his crook raised; the wolf chases a lamb.",
+          "dialogue": {
+            "speaker": "Theo",
+            "line": "Help! Somebody, help!",
+            "delivery": "shouting, breathless, breaking"
+          },
+          "emotion": "Fear",
+          "sound": "Bleating, running"
+        },
+        {
+          "id": "S03_SH06",
+          "seconds": 6,
+          "framing": "Close-up",
+          "camera": "Static",
+          "cast": ["Theo", "Mara"],
+          "location": "Hillside pasture",
+          "action": "Night under the oak: Theo hugs his knees, crying; Mara kneels with a lantern, hand on his shoulder.",
+          "dialogue": {
+            "speaker": "Mara",
+            "line": "Nobody believes a liar, even when he tells the truth.",
+            "delivery": "soft, gentle, sad"
+          },
+          "emotion": "Regret, comfort",
+          "sound": "Crickets, lantern flicker"
+        }
+      ]
+    }
+  ]
+}

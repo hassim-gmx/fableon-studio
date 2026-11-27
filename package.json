@@ -29,6 +29,7 @@
     "@commitlint/cli": "19.8.1",
     "@commitlint/config-conventional": "19.8.1",
     "@eslint/js": "9.39.5",
+    "@storyforge/bible": "workspace:*",
     "@storyforge/db": "workspace:*",
     "@storyforge/gateway": "workspace:*",
     "@storyforge/server-kit": "workspace:*",

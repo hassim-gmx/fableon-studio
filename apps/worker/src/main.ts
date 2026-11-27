@@ -8,6 +8,7 @@ import { NativeConnection, Runtime, Worker } from "@temporalio/worker";
 import { sql } from "drizzle-orm";
 import { existsSync } from "node:fs";
 import { createActivities } from "./activities";
+import { createIntakeActivities } from "./intake-activities";
 
 loadRootEnv();
 const env: WorkerEnv = parseEnv("worker", workerEnvSchema, process.env);
@@ -39,7 +40,10 @@ const workflowSource = existsSync(bundlePath)
   ? { workflowBundle: { codePath: bundlePath } }
   : { workflowsPath: WORKFLOWS_ENTRY };
 
-const activities = createActivities({ gateway, redis });
+const activities = {
+  ...createActivities({ gateway, redis }),
+  ...createIntakeActivities({ db: db.db, redis, store, gateway }),
+};
 const concurrency: Record<string, number> = {
   text: 32,
   vision: 16,

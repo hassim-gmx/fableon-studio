@@ -60,6 +60,7 @@ export function useProjectEvents(projectId: string): { online: string[] } {
                 setOnline((JSON.parse(data) as { memberIds: string[] }).memberIds);
               } else {
                 void qc.invalidateQueries({ queryKey: qk.project(projectId) });
+                void qc.invalidateQueries({ queryKey: ["plan", projectId] });
                 void qc.invalidateQueries({ queryKey: ["projects"] });
               }
             }

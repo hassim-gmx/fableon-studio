@@ -121,3 +121,65 @@ export function useUpdateProject(id: string) {
     },
   });
 }
+
+// --- Plan and Production Bible ----------------------------------------------------------------
+
+export interface PlanView {
+  version: number;
+  status: "uploaded" | "parsing" | "parsed" | "failed" | "approved";
+  error: string | null;
+  report: {
+    ok: boolean;
+    counts: { key: string; label: string; found: number; expected: number | null; ok: boolean }[];
+    issues: { shotId: string; kind: string; name: string }[];
+    suggestedExtras: { id: string; name: string; shots: string[] }[];
+  } | null;
+  summary: {
+    characters: number;
+    extras: number;
+    locations: number;
+    expressions: number;
+    keyframes: number;
+  } | null;
+  bible: Record<string, { version: number; json: unknown }>;
+  canEdit: boolean;
+}
+
+export const planKey = (id: string) => ["plan", id] as const;
+
+export function usePlan(id: string, enabled = true) {
+  const api = useApi();
+  return useQuery({
+    queryKey: planKey(id),
+    queryFn: () => api<PlanView>(`/v1/projects/${id}/plan`),
+    enabled,
+    // While the planner is being read, poll gently as a fallback to the live event stream.
+    refetchInterval: (q) =>
+      q.state.data && ["uploaded", "parsing"].includes(q.state.data.status) ? 4000 : false,
+  });
+}
+
+export function useEditBible(id: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { path: string; json: unknown }) =>
+      api<{ version: number; changed: boolean }>(`/v1/projects/${id}/bible/${v.path}`, {
+        method: "PUT",
+        body: { json: v.json },
+      }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: planKey(id) }),
+  });
+}
+
+export function usePlanAction(id: string, action: "approve" | "retry") {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api(`/v1/projects/${id}/plan/${action}`, { method: "POST" }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: planKey(id) });
+      void qc.invalidateQueries({ queryKey: qk.project(id) });
+    },
+  });
+}

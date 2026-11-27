@@ -6,7 +6,9 @@ export type AuditAction =
   | "project.updated"
   | "project.team_changed"
   | "planner.uploaded"
-  | "member.removed";
+  | "member.removed"
+  | "plan.approved"
+  | "bible.edited";
 
 const TEXT: Record<AuditAction, string> = {
   "project.created": "created a project",
@@ -14,6 +16,8 @@ const TEXT: Record<AuditAction, string> = {
   "project.team_changed": "changed the project team",
   "planner.uploaded": "uploaded the Shot Planner",
   "member.removed": "left the organisation",
+  "plan.approved": "approved the plan and Production Bible",
+  "bible.edited": "edited the Production Bible",
 };
 
 export function activityText(action: string): string {
