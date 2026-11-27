@@ -23,7 +23,8 @@
     "eval": "tsx scripts/eval.ts",
     "prepare": "husky",
     "format:check": "prettier --check .",
-    "db:app-role": "pnpm --filter @storyforge/db run app-role"
+    "db:app-role": "pnpm --filter @storyforge/db run app-role",
+    "spend": "tsx scripts/spend.ts"
   },
   "devDependencies": {
     "@commitlint/cli": "19.8.1",
@@ -37,11 +38,13 @@
     "@storyforge/workflows": "workspace:*",
     "@temporalio/client": "1.27.0",
     "@types/node": "22.20.7",
+    "@types/pg": "8.23.1",
     "drizzle-orm": "0.45.4",
     "eslint": "9.39.5",
     "globals": "16.5.0",
     "husky": "9.1.7",
     "lint-staged": "16.4.0",
+    "pg": "8.23.1",
     "prettier": "3.10.1",
     "tsx": "4.23.15",
     "turbo": "2.11.13",

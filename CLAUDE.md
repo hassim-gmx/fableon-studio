@@ -7,6 +7,7 @@ Product: StoryForge. Full brief and plan: `docs/KICKOFF.md`. UX source of truth:
 - Never change architecture, dependencies, schemas or anything with wider impact without approval. Propose, explain, wait.
 - One phase at a time (see `docs/KICKOFF.md` section 7). Update `docs/PROGRESS.md` at the end of every task.
 - Record decisions as ADRs in `docs/adr/`.
+- Every time the OpenAI key is used (smoke, spike, fixtures, tests, runs), add a row to `docs/SPEND.md` with calls, tokens, images and cost, and report it to the user. `pnpm spend` shows totals from `usage_log`.
 
 ## Quality bar
 - Enterprise grade for millions of users: stateless services, Temporal workflows, idempotent jobs, horizontal scaling, tenant isolation (tenant_id + RLS), observability. No demo-only shortcuts in the core path; unavoidable ones are marked `// HACKATHON-SHORTCUT:` with the production fix and listed in PROGRESS.md.
