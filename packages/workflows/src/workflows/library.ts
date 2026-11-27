@@ -8,7 +8,12 @@ import {
   setHandler,
   workflowInfo,
 } from "@temporalio/workflow";
-import { type LibraryActivities, NON_RETRYABLE, type PreparedAsset } from "../activities";
+import {
+  type CandidateResult,
+  type LibraryActivities,
+  NON_RETRYABLE,
+  type PreparedAsset,
+} from "../activities";
 import { taskQueue } from "../queues";
 
 export interface LibraryWorkflowInput {
@@ -34,7 +39,12 @@ const acts = (prefix: string, queue: "text" | "vision" | "image") =>
   proxyActivities<LibraryActivities>({
     taskQueue: taskQueue(prefix, queue),
     startToCloseTimeout: "10 minutes",
-    retry: { maximumAttempts: 3, nonRetryableErrorTypes: NON_RETRYABLE },
+    retry: {
+      maximumAttempts: 5,
+      initialInterval: "2s",
+      backoffCoefficient: 2,
+      nonRetryableErrorTypes: NON_RETRYABLE,
+    },
   });
 
 /**
@@ -60,19 +70,24 @@ export async function libraryWorkflow(input: LibraryWorkflowInput): Promise<void
         }),
       );
       if (a.locked) return;
-      await executeChild(assetWorkflow, {
-        workflowId: assetWorkflowId(a.assetId),
-        taskQueue: workflowInfo().taskQueue,
-        args: [
-          {
-            tenantId: input.tenantId,
-            projectId: input.projectId,
-            queuePrefix: input.queuePrefix,
-            maxAttempts: input.maxAttempts,
-            asset: a,
-          },
-        ],
-      });
+      try {
+        await executeChild(assetWorkflow, {
+          workflowId: assetWorkflowId(a.assetId),
+          taskQueue: workflowInfo().taskQueue,
+          args: [
+            {
+              tenantId: input.tenantId,
+              projectId: input.projectId,
+              queuePrefix: input.queuePrefix,
+              maxAttempts: input.maxAttempts,
+              asset: a,
+            },
+          ],
+        });
+      } catch {
+        // The asset workflow handles its own failures; anything left here must not stop the
+        // other references. Dependants of this asset simply stay queued.
+      }
     })();
     done.set(a.slug, p);
     return p;
@@ -121,76 +136,72 @@ export async function assetWorkflow(input: AssetWorkflowInput): Promise<void> {
   let fixDelta: string | null = null;
   let base: string | null = null;
   let candidates = input.asset.candidates;
+  // Resuming a library run: an asset that was already waiting for a person keeps its image.
+  let resume: { versionId: string; pass: boolean; note: string | null } | null = input.asset.resume
+    ? { ...input.asset.resume, note: null }
+    : null;
 
   for (;;) {
-    let current: string | null = null;
     let best: { versionId: string; pass: boolean; score: number; fixDelta: string | null } | null =
       null;
+    let note: string | null = null;
 
-    if (uploaded) {
-      const u: string = uploaded;
-      uploaded = null;
-      await text.assetStatus({ ...ref, status: "in_review", currentVersionId: u, note: null });
-      best = await vision.assetReview({ ...ref, versionId: u, attempt: 1 });
-    } else {
-      for (let attempt = 1; attempt <= input.maxAttempts; attempt++) {
-        await text.assetStatus({
-          ...ref,
-          status: "generating",
-          currentVersionId: current,
-          note: null,
-        });
-        let versions: string[];
-        try {
-          versions = await image.assetGenerate({
+    try {
+      if (resume) {
+        best = { versionId: resume.versionId, pass: resume.pass, score: 0, fixDelta: null };
+        note = resume.note;
+        resume = null;
+      } else if (uploaded) {
+        const u: string = uploaded;
+        uploaded = null;
+        await text.assetStatus({ ...ref, status: "in_review", currentVersionId: u, note: null });
+        best = await vision.assetReview({ ...ref, versionId: u, attempt: 1 });
+      } else {
+        for (let attempt = 1; attempt <= input.maxAttempts; attempt++) {
+          await text.assetStatus({
+            ...ref,
+            status: "generating",
+            currentVersionId: null,
+            note: null,
+          });
+          const versions: string[] = await image.assetGenerate({
             ...ref,
             attempt,
             candidates,
             fixDelta,
             baseVersionId: base,
           });
-        } catch (err) {
-          const cause = err instanceof ActivityFailure ? err.cause : err;
-          const msg =
-            cause instanceof ApplicationFailure || cause instanceof Error
-              ? cause.message
-              : "Generation failed";
           await text.assetStatus({
             ...ref,
-            status: "needs_human",
-            currentVersionId: current,
-            note: msg.slice(0, 300),
+            status: "in_review",
+            currentVersionId: versions[0] ?? null,
+            note: null,
           });
-          break;
+          const results: CandidateResult[] = await Promise.all(
+            versions.map((versionId) => vision.assetReview({ ...ref, versionId, attempt })),
+          );
+          best =
+            results.sort((a, b) => Number(b.pass) - Number(a.pass) || b.score - a.score)[0] ?? null;
+          if (best?.pass) break;
+          // Automatic fix: edit the best candidate with the reviewer's correction (one image).
+          fixDelta = best?.fixDelta ?? null;
+          base = best?.versionId ?? null;
+          candidates = 1;
         }
-        await text.assetStatus({
-          ...ref,
-          status: "in_review",
-          currentVersionId: versions[0] ?? null,
-          note: null,
-        });
-        const results = await Promise.all(
-          versions.map((versionId) => vision.assetReview({ ...ref, versionId, attempt })),
-        );
-        best =
-          results.sort((a, b) => Number(b.pass) - Number(a.pass) || b.score - a.score)[0] ?? null;
-        current = best?.versionId ?? null;
-        if (best?.pass) break;
-        // Automatic fix: edit the best candidate with the reviewer's correction (one image).
-        fixDelta = best?.fixDelta ?? null;
-        base = best?.versionId ?? null;
-        candidates = 1;
+        if (best && !best.pass)
+          note = `Did not pass after ${input.maxAttempts} automatic attempts.`;
       }
+    } catch (err) {
+      // One failed reference never stops the library: it waits for a person instead.
+      note = `${failureMessage(err)} Use Request a change to try again.`;
     }
 
-    if (best) {
-      await text.assetStatus({
-        ...ref,
-        status: best.pass ? "awaiting_approval" : "needs_human",
-        currentVersionId: best.versionId,
-        note: best.pass ? null : `Did not pass after ${input.maxAttempts} automatic attempts.`,
-      });
-    }
+    await text.assetStatus({
+      ...ref,
+      status: best?.pass && !note ? "awaiting_approval" : "needs_human",
+      currentVersionId: best?.versionId ?? null,
+      note,
+    });
 
     await condition(() => decision !== null || uploaded !== null);
     if (uploaded) continue;
@@ -200,12 +211,27 @@ export async function assetWorkflow(input: AssetWorkflowInput): Promise<void> {
     if (d.decision === "approve") {
       const versionId = d.versionId ?? best?.versionId;
       if (!versionId) continue;
-      await image.assetLock({ ...ref, versionId, memberId: d.memberId, lock: input.asset.lock });
-      return;
+      try {
+        await image.assetLock({ ...ref, versionId, memberId: d.memberId, lock: input.asset.lock });
+        return;
+      } catch (err) {
+        resume = {
+          versionId,
+          pass: false,
+          note: `Approval could not finish: ${failureMessage(err)} Approve again to retry.`,
+        };
+        continue;
+      }
     }
     // Rejected with a comment: redraw as an edit of the current image, comment applied.
     fixDelta = d.comment ?? null;
     base = d.versionId ?? best?.versionId ?? null;
     candidates = 1;
   }
+}
+
+function failureMessage(err: unknown): string {
+  const cause = err instanceof ActivityFailure ? err.cause : err;
+  const msg = cause instanceof ApplicationFailure || cause instanceof Error ? cause.message : "";
+  return msg ? `Something went wrong (${msg.slice(0, 160)}).` : "Something went wrong.";
 }

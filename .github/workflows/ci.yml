@@ -63,7 +63,7 @@ jobs:
         run: |
           docker run -d --name s3 -p 9000:9000 -p 9333:9333 -v "$PWD/infra/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro" \
             chrislusf/seaweedfs:3.97 server -dir=/data -ip.bind=0.0.0.0 -s3 -s3.port=9000 \
-            -s3.config=/etc/seaweedfs/s3.json -master.volumeSizeLimitMB=64 -volume.max=16
+            -s3.config=/etc/seaweedfs/s3.json -master.volumeSizeLimitMB=64 -volume.max=0
           for i in $(seq 1 60); do curl -sf http://localhost:9333/cluster/healthz && break; sleep 2; done
           sleep 3
           printf 's3.bucket.create -name storyforge-test\n' | docker exec -i s3 weed shell -master=localhost:9333

@@ -111,6 +111,31 @@ export function LibraryStep({ p }: { p: ProjectDetailDto }) {
   return (
     <>
       {header}
+      {!v.running && approved < v.assets.length ? (
+        <div
+          className="card pad row wrap"
+          style={{ marginBottom: 16, gap: 14, borderColor: "var(--attn)" }}
+          role="alert"
+        >
+          <div className="grow" style={{ minWidth: 220 }}>
+            <b>The library run stopped</b>
+            <div className="small muted">
+              Something interrupted it. Resume to carry on: images already waiting for you are kept,
+              and nothing that is approved is redrawn.
+            </div>
+          </div>
+          {v.canEdit ? (
+            <button
+              className="btn primary"
+              type="button"
+              disabled={start.isPending}
+              onClick={() => start.mutate(null)}
+            >
+              {start.isPending ? "Resuming…" : "Resume library"}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <div
         className="card pad row wrap"
         style={{ marginBottom: 16, gap: 14 }}

@@ -247,6 +247,7 @@ export interface LibraryAsset {
 }
 export interface LibraryView {
   started: boolean;
+  running: boolean;
   planApproved: boolean;
   canEdit: boolean;
   estimate: { images: number; finals: number; finalQuality: string; usd: number };

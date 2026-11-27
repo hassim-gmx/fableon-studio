@@ -535,7 +535,8 @@ export function createGateway(deps: GatewayDeps): Gateway {
         finish: async (bytes: Buffer) => {
           const dims = pngSize(bytes);
           if (!dims) throw new InvalidOutputError("image was not a readable PNG");
-          await store.put(imageKey, bytes, "image/png", { "request-hash": requestHash });
+          // The image is paid for: retry the save so a storage blip never costs a second image.
+          await putWithRetry(store, imageKey, bytes, requestHash);
           return {
             out: { imageKey, width: dims.width, height: dims.height },
             entry: { kind: "image", imageKey, model, width: dims.width, height: dims.height },
@@ -688,4 +689,21 @@ export function pngSize(bytes: Buffer): { width: number; height: number } | null
   const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
   if (bytes.length < 24 || !sig.every((b, i) => bytes[i] === b)) return null;
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+}
+
+async function putWithRetry(
+  store: Pick<ObjectStore, "put">,
+  key: string,
+  bytes: Buffer,
+  requestHash: string,
+): Promise<void> {
+  for (let i = 0; ; i++) {
+    try {
+      await store.put(key, bytes, "image/png", { "request-hash": requestHash });
+      return;
+    } catch (err) {
+      if (i >= 4) throw err;
+      await new Promise((r) => setTimeout(r, 500 * 2 ** i));
+    }
+  }
 }

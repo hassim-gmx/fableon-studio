@@ -47,6 +47,8 @@ export interface LibraryAssetView {
 
 export interface LibraryView {
   started: boolean;
+  /** False when a started library stopped (outage); the screen offers Resume library. */
+  running: boolean;
   planApproved: boolean;
   canEdit: boolean;
   estimate: { images: number; finals: number; finalQuality: string; usd: number };
@@ -60,6 +62,7 @@ export async function getLibrary(
   principal: Principal,
   projectId: string,
   lockQuality: "low" | "medium" | "high" = "medium",
+  temporal?: TemporalClient,
 ): Promise<LibraryView> {
   const data = await withTenant(db, principal.tenantId, async (tx) => {
     const access = await getAccess(tx, principal, projectId);
@@ -149,6 +152,7 @@ export async function getLibrary(
 
   return {
     started: data.assets.length > 0,
+    running: data.assets.length > 0 && temporal ? await libraryRunning(temporal, projectId) : false,
     planApproved: data.plan?.status === "approved",
     canEdit: data.access.canEdit,
     estimate: {
@@ -189,7 +193,8 @@ export async function startLibrary(
       taskQueue: taskQueue(queuePrefix, "workflows"),
       workflowId: libraryWorkflowId(projectId),
       args: [{ tenantId: principal.tenantId, projectId, queuePrefix, maxAttempts }],
-      workflowIdReusePolicy: "REJECT_DUPLICATE",
+      // A run that stopped (failed or terminated) can be resumed; a running one is left alone.
+      workflowIdReusePolicy: "ALLOW_DUPLICATE_FAILED_ONLY",
     });
   } catch (err) {
     if (err instanceof Error && err.name === "WorkflowExecutionAlreadyStartedError") return;
@@ -236,9 +241,7 @@ export async function decideAsset(
       if (!v[0]) throw new HttpError(404, "That version does not belong to this reference.");
     }
   });
-  await temporal.workflow
-    .getHandle(assetWorkflowIdFor(assetId))
-    .signal("decide", { ...d, memberId: principal.memberId });
+  await signalAsset(temporal, assetId, { ...d, memberId: principal.memberId });
   await markWorking(
     db,
     redis,
@@ -247,6 +250,35 @@ export async function decideAsset(
     [assetId],
     d.decision === "approve" ? APPROVING : REDRAWING,
   );
+}
+
+/** Deliver a decision; a stopped library run is a clear 409, not a 500. */
+async function signalAsset(
+  temporal: TemporalClient,
+  assetId: string,
+  decision: Record<string, unknown>,
+): Promise<void> {
+  try {
+    await temporal.workflow.getHandle(assetWorkflowIdFor(assetId)).signal("decide", decision);
+  } catch (err) {
+    if (err instanceof Error && err.name === "WorkflowNotFoundError") {
+      throw new HttpError(409, "The library run stopped. Click Resume library, then try again.");
+    }
+    throw err;
+  }
+}
+
+/** Whether the library workflow is running now (it can stop after an outage and be resumed). */
+export async function libraryRunning(
+  temporal: TemporalClient,
+  projectId: string,
+): Promise<boolean> {
+  try {
+    const d = await temporal.workflow.getHandle(libraryWorkflowId(projectId)).describe();
+    return d.status.name === "RUNNING";
+  } catch {
+    return false;
+  }
 }
 
 const APPROVING = "Approved. Drawing the final version…";
@@ -308,9 +340,7 @@ export async function approveCategory(
     return rows.map((r) => r.id);
   });
   for (const id of ids) {
-    await temporal.workflow
-      .getHandle(assetWorkflowIdFor(id))
-      .signal("decide", { decision: "approve", memberId: principal.memberId });
+    await signalAsset(temporal, id, { decision: "approve", memberId: principal.memberId });
   }
   await markWorking(db, redis, principal, projectId, ids, APPROVING);
   return { approved: ids.length };

@@ -144,6 +144,14 @@ export function createLibraryActivities(deps: LibraryDeps): LibraryActivities {
                   candidates: s.candidates,
                   lock: s.lock,
                   locked: row.lockedVersionId !== null,
+                  resume:
+                    (row.status === "awaiting_approval" || row.status === "needs_human") &&
+                    row.currentVersionId
+                      ? {
+                          versionId: row.currentVersionId,
+                          pass: row.status === "awaiting_approval",
+                        }
+                      : null,
                 },
               ]
             : [];

@@ -467,6 +467,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       principal,
       projectId,
       deps.libraryLockQuality ?? "medium",
+      await deps.temporal().catch(() => undefined),
     );
   });
 

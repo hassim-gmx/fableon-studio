@@ -66,7 +66,7 @@ services:
         "-s3.port=8333",
         "-s3.config=/etc/seaweedfs/s3.json",
         "-master.volumeSizeLimitMB=64",
-        "-volume.max=16",
+        "-volume.max=0",
       ]
     volumes:
       - s3data:/data

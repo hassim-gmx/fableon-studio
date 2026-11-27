@@ -60,6 +60,8 @@ export interface PreparedAsset {
   lock: boolean;
   /** Already approved and locked (a re-run of the library skips it). */
   locked: boolean;
+  /** Resuming: the image already waiting for a person (no redraw), and whether it passed review. */
+  resume: { versionId: string; pass: boolean } | null;
 }
 
 export interface CandidateResult {
