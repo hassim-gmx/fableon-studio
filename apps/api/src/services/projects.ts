@@ -109,6 +109,10 @@ interface Row extends Record<string, unknown> {
   open_comments: string | number;
   awaiting: boolean;
   on_review_team: boolean;
+  lib_total: string | number;
+  lib_approved: string | number;
+  lib_waiting: string | number;
+  lib_working: string | number;
 }
 
 /** Items waiting on a person anywhere in the pipeline. Extended as later phases add tables. */
@@ -120,13 +124,25 @@ const awaitingSql = sql`(
   or exists(select 1 from keyframe k join keyframe_run r on r.id = k.run_id where r.project_id = p.id and k.status = 'awaiting_approval')
 )`;
 
+function stepInputs(r: Row) {
+  return {
+    planner: r.planner_status ?? "none",
+    library: {
+      total: Number(r.lib_total),
+      approved: Number(r.lib_approved),
+      waiting: Number(r.lib_waiting),
+      working: Number(r.lib_working),
+    },
+  } as const;
+}
+
 function summaryText(h: Row["header_counts"]): string | null {
   if (h?.scenes === undefined || h.shots === undefined) return null;
   return `${h.scenes} scenes, ${h.shots} shots${h.runtimeSeconds ? `, ${h.runtimeSeconds} s` : ""}`;
 }
 
 function toSummary(r: Row, team: TeamMemberDto[], principal: Principal): ProjectSummaryDto {
-  const progress = deriveSteps({ planner: r.planner_status ?? "none" });
+  const progress = deriveSteps(stepInputs(r));
   const isAdmin = principal.orgRole === "org_admin";
   return {
     id: r.id,
@@ -151,6 +167,10 @@ function selectProjects(principal: Principal) {
       (select status from plan where project_id = p.id order by version desc limit 1) as planner_status,
       (select header_counts from plan where project_id = p.id order by version desc limit 1) as header_counts,
       (select count(*) from comment_thread ct where ct.project_id = p.id and ct.status = 'open') as open_comments,
+      (select count(*) from asset a where a.project_id = p.id) as lib_total,
+      (select count(*) from asset a where a.project_id = p.id and a.status = 'approved') as lib_approved,
+      (select count(*) from asset a where a.project_id = p.id and a.status in ('awaiting_approval', 'needs_human')) as lib_waiting,
+      (select count(*) from asset a where a.project_id = p.id and a.status in ('generating', 'in_review')) as lib_working,
       ${awaitingSql} as awaiting,
       exists(select 1 from project_member pm where pm.project_id = p.id and pm.member_id = ${principal.memberId}
              and pm.role in ('owner', 'editor', 'reviewer')) as on_review_team
@@ -279,7 +299,7 @@ export async function getProject(
     const spent = await tx.execute<{ total: string | null }>(
       sql`select coalesce(sum(cost_usd), 0) as total from usage_log where project_id = ${projectId}`,
     );
-    const progress = deriveSteps({ planner: row.planner_status ?? "none" });
+    const progress = deriveSteps(stepInputs(row));
     // The upload record (original file name, checks) lives in validation_json until Phase 2 adds parser results.
     const fileName = plan
       ? (plan.validationJson as { upload?: { fileName?: string } } | null)?.upload?.fileName

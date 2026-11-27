@@ -169,36 +169,40 @@ export function createLibraryActivities(deps: LibraryDeps): LibraryActivities {
         ...(baseKey ? [{ key: baseKey, role: "base" }] : []),
         ...refs.map((r) => ({ key: r.key, role: r.role })),
       ];
-      const ids: string[] = [];
-      let version = await nextVersion(input);
-      for (let i = 0; i < input.candidates; i++) {
-        const res = await gateway.image({
-          tenantId: input.tenantId,
-          projectId: input.projectId,
-          shotId: tagFor(asset.slug),
-          step: input.fixDelta ? "library fix" : "library draft",
-          lane: "live",
-          attempt: input.attempt,
-          budget: { projectCapUsd: capUsd },
-          promptSpec: { prompt },
-          refs: allRefs,
-          quality: "low",
-          size: spec.size,
-          variant: input.attempt * 10 + i,
-        });
-        const row = await withTenant(db, input.tenantId, async (tx) =>
-          tx
-            .insert(tables.assetVersion)
-            .values({
+      // Candidates are drawn in parallel; the gateway's rate limiter keeps the account within limits.
+      const results = await Promise.all(
+        Array.from({ length: input.candidates }, (_, i) =>
+          gateway.image({
+            tenantId: input.tenantId,
+            projectId: input.projectId,
+            shotId: tagFor(asset.slug),
+            step: input.fixDelta ? "library fix" : "library draft",
+            lane: "live",
+            attempt: input.attempt,
+            budget: { projectCapUsd: capUsd },
+            promptSpec: { prompt },
+            refs: allRefs,
+            quality: "low",
+            size: spec.size,
+            variant: input.attempt * 10 + i,
+          }),
+        ),
+      );
+      const first = await nextVersion(input);
+      const ids = await withTenant(db, input.tenantId, async (tx) => {
+        const rows = await tx
+          .insert(tables.assetVersion)
+          .values(
+            results.map((res, i) => ({
               tenantId: input.tenantId,
               assetId: asset.id,
-              version: version++,
-              source: baseKey ? "edited" : "generated",
+              version: first + i,
+              source: baseKey ? ("edited" as const) : ("generated" as const),
               parentVersionId: input.baseVersionId,
               imageKey: res.imageKey,
               width: res.width,
               height: res.height,
-              quality: "low",
+              quality: "low" as const,
               promptHash: res.usage.requestHash,
               promptSpecJson: { prompt, refs: allRefs, fixDelta: input.fixDelta },
               inputRefs: {
@@ -207,13 +211,13 @@ export function createLibraryActivities(deps: LibraryDeps): LibraryActivities {
                 base: input.baseVersionId,
               },
               attempt: input.attempt,
-              status: "in_review",
+              status: "in_review" as const,
               costUsd: res.usage.costUsd,
-            })
-            .returning({ id: tables.assetVersion.id }),
-        );
-        if (row[0]) ids.push(row[0].id);
-      }
+            })),
+          )
+          .returning({ id: tables.assetVersion.id });
+        return rows.map((r) => r.id);
+      });
       return ids;
     },
 

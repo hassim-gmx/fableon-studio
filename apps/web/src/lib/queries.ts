@@ -240,6 +240,7 @@ export interface LibraryAsset {
   name: string;
   status: string;
   note: string | null;
+  waitingFor: string[];
   currentVersionId: string | null;
   lockedVersionId: string | null;
   versions: LibraryVersion[];

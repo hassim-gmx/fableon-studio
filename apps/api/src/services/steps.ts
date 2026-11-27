@@ -20,6 +20,7 @@ export type PlannerState = "none" | "uploaded" | "parsing" | "parsed" | "failed"
 
 export interface StepInputs {
   planner: PlannerState;
+  library?: { total: number; approved: number; waiting: number; working: number };
 }
 
 export interface DerivedProgress {
@@ -51,8 +52,18 @@ export function deriveSteps(input: StepInputs): DerivedProgress {
         return { step, label, state: "current", meta: "Ready for review" };
       return { step, label, state: "locked", meta: locked };
     }
-    if (step === "library" && planDone)
-      return { step, label, state: "current", meta: "Not started" };
+    if (step === "library" && planDone) {
+      const lib = input.library;
+      if (!lib || lib.total === 0) return { step, label, state: "current", meta: "Not started" };
+      if (lib.approved === lib.total) return { step, label, state: "done", meta: "Approved" };
+      const meta =
+        lib.waiting > 0
+          ? `${lib.waiting} waiting on you`
+          : lib.working > 0
+            ? `Drawing, ${lib.approved} of ${lib.total} approved`
+            : `${lib.approved} of ${lib.total} approved`;
+      return { step, label, state: "current", meta };
+    }
     return { step, label, state: "locked", meta: locked };
   });
 

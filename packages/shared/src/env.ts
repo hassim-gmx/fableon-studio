@@ -134,7 +134,7 @@ export const workerEnvSchema = z
     REVIEW_PASS_SCORE: required(z.coerce.number().int().min(0).max(100)).default(85),
     IDENTITY_SIMILARITY_MIN: optional(z.coerce.number().min(0).max(1)),
     DEFAULT_KEYFRAME_LANE: required(lane).default("live"),
-    LIVE_LANE_CONCURRENCY: required(z.coerce.number().int().min(1).max(64)).default(4),
+    LIVE_LANE_CONCURRENCY: required(z.coerce.number().int().min(1).max(64)).default(12),
     WORKER_QUEUES: required(queueList).default([
       "workflows",
       "text",

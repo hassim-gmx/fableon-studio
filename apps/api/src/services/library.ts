@@ -38,6 +38,8 @@ export interface LibraryAssetView {
   name: string;
   status: string;
   note: string | null;
+  /** Names of references that must be approved before this one is drawn (empty when free to run). */
+  waitingFor: string[];
   currentVersionId: string | null;
   lockedVersionId: string | null;
   versions: LibraryVersionView[];
@@ -132,6 +134,13 @@ export async function getLibrary(
       name: a.name,
       status: a.status,
       note: a.statusNote,
+      waitingFor:
+        a.status === "queued"
+          ? (data.specs.find((s) => s.slug === a.slug && s.kind === a.kind)?.dependsOn ?? [])
+              .map((d) => data.assets.find((x) => x.slug === d))
+              .filter((d) => d !== undefined && d.status !== "approved")
+              .map((d) => d?.name ?? "")
+          : [],
       currentVersionId: a.currentVersionId,
       lockedVersionId: a.lockedVersionId,
       versions,

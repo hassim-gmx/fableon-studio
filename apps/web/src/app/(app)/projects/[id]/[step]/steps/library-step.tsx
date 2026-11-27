@@ -99,11 +99,50 @@ export function LibraryStep({ p }: { p: ProjectDetailDto }) {
   }
 
   const shown = v.assets.filter((a) => tab === "all" || a.kind === tab);
+  const count = (...st: string[]) => v.assets.filter((a) => st.includes(a.status)).length;
+  const drawing = count("generating");
+  const reviewing = count("in_review");
+  const waitingOnYou = count("awaiting_approval", "needs_human");
+  const queued = count("queued");
+  const style = v.assets.find((a) => a.kind === "style");
+  const blockedOnStyle = style && style.status !== "approved" && queued > 0;
   const kinds = CATEGORIES.filter((c) => c.key !== "all" && v.assets.some((a) => a.kind === c.key));
 
   return (
     <>
       {header}
+      <div
+        className="card pad row wrap"
+        style={{ marginBottom: 16, gap: 14 }}
+        role="status"
+        aria-live="polite"
+      >
+        {drawing + reviewing > 0 ? <span className="spinner" aria-hidden /> : null}
+        <div className="grow" style={{ minWidth: 220 }}>
+          <b>
+            {drawing + reviewing > 0
+              ? `Working: drawing ${drawing}, reviewing ${reviewing}`
+              : waitingOnYou > 0
+                ? `${waitingOnYou} ${waitingOnYou === 1 ? "reference is" : "references are"} waiting for your decision`
+                : queued > 0
+                  ? "Waiting for your approval to continue"
+                  : "Library complete"}
+          </b>
+          <div className="small muted">
+            {blockedOnStyle
+              ? "Next: approve the style frame. Characters, extras, locations and props start drawing as soon as you do, and every later image follows its look."
+              : `${approved} approved, ${waitingOnYou} waiting on you, ${drawing + reviewing} in progress, ${queued} queued. Updates appear here live.`}
+          </div>
+        </div>
+        <div
+          className="progress"
+          style={{ width: 180 }}
+          aria-label={`${approved} of ${v.assets.length} approved`}
+        >
+          <i style={{ width: `${(approved / Math.max(1, v.assets.length)) * 100}%` }} />
+        </div>
+      </div>
+
       <div className="tabs" role="tablist">
         {CATEGORIES.filter((c) => c.key === "all" || kinds.some((k) => k.key === c.key)).map(
           (c) => {
@@ -206,7 +245,33 @@ function AssetCard({
             alt={a.name}
             style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
           />
-        ) : null}
+        ) : (
+          <div
+            className="stack"
+            style={{
+              height: "100%",
+              alignItems: "center",
+              justifyContent: "center",
+              textAlign: "center",
+              padding: 12,
+              gap: 6,
+              color: "var(--ink-2)",
+            }}
+          >
+            {a.status === "generating" || a.status === "in_review" ? (
+              <span className="spinner" aria-hidden />
+            ) : null}
+            <span className="small">
+              {a.status === "generating"
+                ? "Drawing…"
+                : a.status === "in_review"
+                  ? "Reviewing…"
+                  : a.waitingFor.length > 0
+                    ? `Starts after ${a.waitingFor.join(" and ")} ${a.waitingFor.length > 1 ? "are" : "is"} approved`
+                    : "Starting…"}
+            </span>
+          </div>
+        )}
       </div>
       <div className="stack" style={{ padding: "12px 14px", gap: 8, flex: 1 }}>
         <div className="row between" style={{ alignItems: "flex-start" }}>
