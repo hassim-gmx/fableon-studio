@@ -1,10 +1,53 @@
 "use client";
 
 import type { ProjectDetailDto } from "@storyforge/shared";
+import { MAX_PLANNER_BYTES } from "@storyforge/shared";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useState } from "react";
 import { AvatarStack } from "../../../../../../components/avatar";
 import { bytes, timeAgo } from "../../../../../../lib/format";
-import { usePlan, usePlanAction } from "../../../../../../lib/queries";
+import { usePlan, usePlanAction, useUploadPlanner } from "../../../../../../lib/queries";
+
+/** Choose a PDF and upload it as the project's planner (first upload, retry or new version). */
+function PlannerUpload({ projectId, label }: { projectId: string; label: string }) {
+  const upload = useUploadPlanner(projectId);
+  const [progress, setProgress] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+
+  function pick(file: File | undefined) {
+    setError(null);
+    if (!file) return;
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf"))
+      return setError("Choose a PDF file.");
+    if (file.size > MAX_PLANNER_BYTES) return setError("The planner PDF can be up to 20 MB.");
+    upload.mutate({ file, onProgress: setProgress }, { onError: (e) => setError(e.message) });
+  }
+
+  return (
+    <span className="stack" style={{ gap: 6 }}>
+      <label className="btn" style={{ alignSelf: "flex-start" }} aria-disabled={upload.isPending}>
+        {upload.isPending
+          ? progress < 100
+            ? `Uploading ${progress}%`
+            : "Checking the planner"
+          : label}
+        <input
+          type="file"
+          accept="application/pdf,.pdf"
+          hidden
+          disabled={upload.isPending}
+          onChange={(e) => pick(e.target.files?.[0])}
+        />
+      </label>
+      {error ? (
+        <span className="err" role="alert">
+          {error}
+        </span>
+      ) : null}
+    </span>
+  );
+}
 
 /** Import (mockup step 1): the uploaded planner and what StoryForge found in it. */
 export function ImportStep({ p }: { p: ProjectDetailDto }) {
@@ -12,6 +55,7 @@ export function ImportStep({ p }: { p: ProjectDetailDto }) {
   const retry = usePlanAction(p.id, "retry");
   const v = plan.data;
   const reading = !v || v.status === "uploaded" || v.status === "parsing";
+  const uploadFailed = useSearchParams().get("upload") === "failed";
 
   return (
     <>
@@ -40,7 +84,18 @@ export function ImportStep({ p }: { p: ProjectDetailDto }) {
           </span>
         </div>
       ) : (
-        <div className="empty">No planner yet. Upload the Shot Planner PDF to start.</div>
+        <div className="drop">
+          <div className="pdf">PDF</div>
+          <div>
+            <h3>{uploadFailed ? "The planner upload did not finish" : "No planner yet"}</h3>
+            <p className="muted small">
+              {uploadFailed
+                ? "The project was created. Upload the Shot Planner PDF again to start."
+                : "Upload the Shot Planner PDF to start. PDF up to 20 MB."}
+            </p>
+          </div>
+          {p.canEdit ? <PlannerUpload projectId={p.id} label="Upload the planner" /> : null}
+        </div>
       )}
 
       {v?.status === "failed" ? (
@@ -58,6 +113,7 @@ export function ImportStep({ p }: { p: ProjectDetailDto }) {
               Read it again
             </button>
           ) : null}
+          {v.canEdit ? <PlannerUpload projectId={p.id} label="Upload a different PDF" /> : null}
         </div>
       ) : null}
 

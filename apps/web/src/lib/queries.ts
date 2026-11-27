@@ -98,12 +98,21 @@ export function useCreateProject() {
           planner: { fileName: v.file.name, bytes: v.file.size, contentType: "application/pdf" },
         },
       });
-      await putWithProgress(created.upload, v.file, v.onProgress);
-      await api("/v1/projects/" + created.projectId + "/planner", {
-        method: "POST",
-        body: { key: created.upload.key },
-      });
-      return created.projectId;
+      // The project exists from here on. If the upload fails, the caller opens the project and
+      // the creator retries the upload there, so a retry never creates a second project.
+      try {
+        await putWithProgress(created.upload, v.file, v.onProgress);
+        await api("/v1/projects/" + created.projectId + "/planner", {
+          method: "POST",
+          body: { key: created.upload.key },
+        });
+        return { projectId: created.projectId, uploadError: null as string | null };
+      } catch (err) {
+        return {
+          projectId: created.projectId,
+          uploadError: err instanceof Error ? err.message : "The upload did not finish.",
+        };
+      }
     },
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["projects"] }),
   });
@@ -180,6 +189,30 @@ export function usePlanAction(id: string, action: "approve" | "retry") {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: planKey(id) });
       void qc.invalidateQueries({ queryKey: qk.project(id) });
+    },
+  });
+}
+
+/** Upload a planner (first time after a failed upload, or a new version) into an existing project. */
+export function useUploadPlanner(projectId: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { file: File; onProgress: (pct: number) => void }) => {
+      const upload = await api<PlannerUpload>(`/v1/projects/${projectId}/planner/upload`, {
+        method: "POST",
+        body: { fileName: v.file.name, bytes: v.file.size, contentType: "application/pdf" },
+      });
+      await putWithProgress(upload, v.file, v.onProgress);
+      return api<{ version: number }>(`/v1/projects/${projectId}/planner`, {
+        method: "POST",
+        body: { key: upload.key },
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: qk.project(projectId) });
+      void qc.invalidateQueries({ queryKey: ["plan", projectId] });
+      void qc.invalidateQueries({ queryKey: ["projects"] });
     },
   });
 }

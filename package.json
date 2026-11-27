@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "pnpm infra:up && pnpm db:migrate && turbo run dev --filter=@storyforge/api --filter=@storyforge/worker --filter=@storyforge/web",
-    "infra:up": "docker compose -f infra/docker-compose.yml up -d --wait postgres redis temporal s3 && docker compose -f infra/docker-compose.yml run --rm s3-init",
+    "infra:up": "docker compose -f infra/docker-compose.yml up -d --wait postgres redis temporal s3 s3-proxy && docker compose -f infra/docker-compose.yml run --rm s3-init",
     "infra:down": "docker compose -f infra/docker-compose.yml down",
     "build": "turbo run build",
     "test": "turbo run test",

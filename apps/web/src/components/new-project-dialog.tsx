@@ -61,13 +61,14 @@ export function NewProjectDialog({
     if (cap !== null && (!Number.isFinite(cap) || cap <= 0))
       return setError("Enter a budget cap in dollars, or leave it empty.");
     try {
-      const id = await create.mutateAsync({
+      const { projectId: id, uploadError } = await create.mutateAsync({
         input: { name: name.trim(), budgetCapUsd: cap, teamMemberIds: [...team] },
         file,
         onProgress: setProgress,
       });
       onOpenChange(false);
-      router.push(`/projects/${id}/import`);
+      // On a failed upload the project still exists; its Import step offers the upload again.
+      router.push(`/projects/${id}/import${uploadError ? "?upload=failed" : ""}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create the project.");
     }
