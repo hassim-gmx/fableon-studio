@@ -27,7 +27,8 @@ const tagFor = (slug: string): string => (slug === STYLE_SLUG ? "STYLE" : `LIBRA
 
 const REVIEW_SYSTEM = `You are a strict continuity supervisor for an animated film, checking one library reference image.
 Grade every checklist item as pass, warn or fail with a short note. A fail means the item is missing or wrong.
-Also report: oneSubject (exactly one main subject), cleanFrame (no text, letters or watermarks), matchesStyle (same look as the style reference when one is attached).
+Also report: oneSubject (exactly one main subject), cleanFrame (no text, letters or watermarks), matchesStyle (same broad style family as the style frame: painted vs photographic, palette warmth, brushwork. A character or prop on a plain background is expected to look simpler than a landscape; do not count that against it).
+verdict is fail only when a checklist item fails or there is text in the image.
 score is 0 to 100 for overall fitness as a reference. note: one or two plain sentences for the creator.
 fixDelta: the smallest instruction that would fix the failures, or null when nothing needs fixing.`;
 

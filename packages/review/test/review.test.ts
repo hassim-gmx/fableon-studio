@@ -14,7 +14,11 @@ const base: AssetReview = {
 
 describe("asset pass rule", () => {
   it("passes a clean, on-model reference", () => {
-    expect(assetPasses(base, { singleSubject: true })).toEqual({ pass: true, reasons: [] });
+    expect(assetPasses(base, { singleSubject: true })).toEqual({
+      pass: true,
+      reasons: [],
+      warnings: [],
+    });
   });
   it.each([
     [{ score: 80 }, "Score 80 is below 85"],
@@ -23,12 +27,18 @@ describe("asset pass rule", () => {
       "Failed: Brown apron",
     ],
     [{ cleanFrame: false }, "Text or watermark in the image"],
-    [{ matchesStyle: false }, "Does not match the style frame"],
     [{ oneSubject: false }, "More than one subject"],
   ])("fails on %o", (patch, reason) => {
     const d = assetPasses({ ...base, ...patch }, { singleSubject: true });
     expect(d.pass).toBe(false);
     expect(d.reasons).toContain(reason);
+  });
+  it("treats a style difference as a warning, not a failure", () => {
+    expect(assetPasses({ ...base, matchesStyle: false }, { singleSubject: true })).toEqual({
+      pass: true,
+      reasons: [],
+      warnings: ["Style differs from the style frame"],
+    });
   });
   it("allows groups for extras", () => {
     expect(assetPasses({ ...base, oneSubject: false }, { singleSubject: false }).pass).toBe(true);

@@ -25,12 +25,14 @@ export type AssetReview = z.infer<typeof assetReview>;
 export interface PassDecision {
   pass: boolean;
   reasons: string[];
+  warnings: string[];
 }
 
 /**
- * An asset passes when the model says pass, the score is at least 85, no attribute fails, the
- * frame has no text and the style matches. Group references (extras, environments) do not need a
- * single subject.
+ * An asset passes when the score is at least 85, no checklist attribute fails, the frame has no
+ * text and (for single-subject references) there is one subject. Style match is reported as a
+ * warning, not a failure: a character on a plain background never looks exactly like a
+ * landscape style frame, and failing on that wastes automatic fixes.
  */
 export function assetPasses(
   r: AssetReview,
@@ -38,14 +40,16 @@ export function assetPasses(
 ): PassDecision {
   const reasons: string[] = [];
   const min = opts.passScore ?? PASS_SCORE;
-  if (r.verdict === "fail") reasons.push("Reviewer verdict is fail");
   if (r.score < min) reasons.push(`Score ${r.score} is below ${min}`);
   const failed = r.attributes.filter((a) => a.verdict === "fail").map((a) => a.name);
   if (failed.length > 0) reasons.push(`Failed: ${failed.join(", ")}`);
   if (!r.cleanFrame) reasons.push("Text or watermark in the image");
-  if (!r.matchesStyle) reasons.push("Does not match the style frame");
   if (opts.singleSubject && !r.oneSubject) reasons.push("More than one subject");
-  return { pass: reasons.length === 0, reasons };
+  return {
+    pass: reasons.length === 0,
+    reasons,
+    warnings: r.matchesStyle ? [] : ["Style differs from the style frame"],
+  };
 }
 
 /** Best candidate: passing ones first, then by score. */

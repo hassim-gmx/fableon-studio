@@ -25,7 +25,7 @@ You receive the parsed Shot Planner as JSON. Add only what an image generator an
 Characters (one entry per character id given, including extras):
 - mustHave: 6 to 10 short visual checks taken from the look text (hair, face, each clothing item, signature props). For extras, describe a consistent small crowd that fits the setting.
 - mustNot: 2 to 5 drift risks (for example "modern clothing", "different hair colour", for a gentle story "menacing or monstrous look").
-- signatureProps: props the character carries in the planner.
+- signatureProps: physical objects the character carries or wears again and again (for example a crook, spectacles, a hammer). Short noun phrases only. Never actions, one-off items or things from a single shot.
 - expressions: ONLY the distinct facial expressions the story needs for that character, derived from each shot's emotion and dialogue delivery. Merge near-identical ones (bored and bored-restless are one). Give each a short kebab-case key, a label, a one-line face description and the shot ids that use it. A character whose face is never a story beat (for example an animal shown in action) gets no expressions. Background extras get none.
 
 Locations: landmarks (fixed objects that must appear and stay in place), a one-line layout, and lighting for each time of day the story uses there.
