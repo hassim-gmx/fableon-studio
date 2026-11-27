@@ -1,0 +1,39 @@
+# Secrets: only *.env.example files are ever committed
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+.dev.vars
+*.pem
+*.key
+.modal.toml
+
+# Dependencies and builds
+node_modules/
+.pnpm-store/
+dist/
+build/
+.next/
+out/
+.turbo/
+coverage/
+*.tsbuildinfo
+__pycache__/
+*.pyc
+.venv/
+
+# Local runtime state
+infra/.data/
+temporal.db*
+*.log
+playwright-report/
+test-results/
+spike-output/
+
+# OS and editors
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
