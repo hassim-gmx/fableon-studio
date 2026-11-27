@@ -65,3 +65,55 @@ export function pickBest<T extends { review: AssetReview; pass: boolean }>(
 
 /** Caption written back into the Bible after approval, so prompts describe the image that exists. */
 export const visualCaption = z.object({ caption: z.string().min(20).max(1200) });
+
+// ---------------------------------------------------------------------------------------------
+// Storyboard panels: one review call per board, structured per panel (KICKOFF 6.2).
+// ---------------------------------------------------------------------------------------------
+
+export const PANEL_CHECKS = [
+  "needed",
+  "characters",
+  "identity",
+  "wardrobe_props",
+  "expression",
+  "framing",
+  "location_time",
+  "continuity",
+  "technical",
+  "story_rules",
+  "clean_frame",
+] as const;
+export type PanelCheck = (typeof PANEL_CHECKS)[number];
+
+/** Hard checks fail a panel; expression and continuity only warn (doc 01, section 6b). */
+export const SOFT_CHECKS: readonly PanelCheck[] = ["expression", "continuity"];
+
+export const panelReview = z.object({
+  shotId: z.string(),
+  verdict,
+  score: z.number().int().min(0).max(100),
+  checks: z.object(
+    Object.fromEntries(PANEL_CHECKS.map((c) => [c, verdict])) as Record<PanelCheck, typeof verdict>,
+  ),
+  note: z.string().max(400),
+  fixDelta: z.string().max(600).nullable(),
+});
+export type PanelReview = z.infer<typeof panelReview>;
+
+export const boardReview = z.object({
+  panels: z.array(panelReview),
+  boardNote: z.string().max(400),
+});
+export type BoardReview = z.infer<typeof boardReview>;
+
+export function panelPasses(r: PanelReview, passScore = PASS_SCORE): PassDecision {
+  const reasons: string[] = [];
+  const warnings: string[] = [];
+  if (r.score < passScore) reasons.push(`Score ${r.score} is below ${passScore}`);
+  for (const c of PANEL_CHECKS) {
+    const v = r.checks[c];
+    if (v === "fail" && !SOFT_CHECKS.includes(c)) reasons.push(`Failed: ${c.replace("_", " ")}`);
+    else if (v !== "pass") warnings.push(c.replace("_", " "));
+  }
+  return { pass: reasons.length === 0, reasons, warnings };
+}

@@ -11,8 +11,21 @@ export default defineConfig({
   clean: true,
   sourcemap: true,
   // Inline everything except packages that need their own files at runtime.
-  noExternal: [/^(?!@temporalio\/|@swc\/|@sentry\/|pino$|pdfjs-dist|pg-native$).*/],
-  external: [/^@temporalio\//, /^@swc\//, /^@sentry\//, "pino", /^pdfjs-dist/, "pg-native"],
+  noExternal: [
+    /^(?!@temporalio\/|@swc\/|@sentry\/|pino$|pdfjs-dist|sharp|satori|@resvg\/|@fontsource\/|pg-native$).*/,
+  ],
+  external: [
+    /^@temporalio\//,
+    /^@swc\//,
+    /^@sentry\//,
+    "pino",
+    /^pdfjs-dist/,
+    "sharp",
+    "satori",
+    /^@resvg\//,
+    /^@fontsource\//,
+    "pg-native",
+  ],
   banner: {
     js: 'import { createRequire as __cr } from "node:module"; const require = __cr(import.meta.url);',
   },

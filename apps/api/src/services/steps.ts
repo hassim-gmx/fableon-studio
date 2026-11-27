@@ -20,7 +20,15 @@ export type PlannerState = "none" | "uploaded" | "parsing" | "parsed" | "failed"
 
 export interface StepInputs {
   planner: PlannerState;
-  library?: { total: number; approved: number; waiting: number; working: number };
+  library?: Counts;
+  boards?: Counts;
+}
+
+interface Counts {
+  total: number;
+  approved: number;
+  waiting: number;
+  working: number;
 }
 
 export interface DerivedProgress {
@@ -62,6 +70,25 @@ export function deriveSteps(input: StepInputs): DerivedProgress {
           : lib.working > 0
             ? `Drawing, ${lib.approved} of ${lib.total} approved`
             : `${lib.approved} of ${lib.total} approved`;
+      return { step, label, state: "current", meta };
+    }
+    const libDone =
+      planDone &&
+      !!input.library &&
+      input.library.total > 0 &&
+      input.library.approved === input.library.total;
+    const b = input.boards;
+    const boardsStarted = !!b && b.approved + b.waiting + b.working > 0;
+    if (step === "boards" && (libDone || boardsStarted) && b && b.total > 0) {
+      if (b.approved === b.total) return { step, label, state: "done", meta: "All approved" };
+      const meta =
+        b.waiting > 0
+          ? `${b.waiting} ${b.waiting === 1 ? "board waits" : "boards wait"} on you`
+          : b.working > 0
+            ? `Drawing, ${b.approved} of ${b.total} approved`
+            : boardsStarted
+              ? `${b.approved} of ${b.total} approved`
+              : "Not started";
       return { step, label, state: "current", meta };
     }
     return { step, label, state: "locked", meta: locked };

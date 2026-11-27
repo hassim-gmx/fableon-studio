@@ -104,6 +104,64 @@ export interface LibraryActivities {
   ): Promise<void>;
 }
 
+export interface BoardScene {
+  sceneId: string;
+  code: string;
+  approved: boolean;
+}
+
+export interface PanelResult {
+  shotId: string;
+  versionId: string;
+  pass: boolean;
+  score: number;
+  fixDelta: string | null;
+}
+
+export interface Area {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface StoryboardActivities {
+  boardsPrepare(input: LibraryRef): Promise<BoardScene[]>;
+  /** Shots of a scene with their current panel (resume: existing panels are kept). */
+  scenePanels(
+    input: LibraryRef & { sceneId: string },
+  ): Promise<
+    { shotId: string; code: string; versionId: string | null; reviewed: boolean; pass: boolean }[]
+  >;
+  /** Draw one panel at low quality. With baseVersionId it edits that panel; with area only that region. */
+  panelGenerate(
+    input: LibraryRef & {
+      sceneId: string;
+      shotId: string;
+      attempt: number;
+      fixDelta: string | null;
+      baseVersionId: string | null;
+      area: Area | null;
+      pilotSceneCode: string | null;
+    },
+  ): Promise<string>;
+  /** One review call for the board: the listed panels are judged, neighbours give context. */
+  boardReview(
+    input: LibraryRef & { sceneId: string; shotIds: string[]; attempt: number },
+  ): Promise<PanelResult[]>;
+  /** Compose the board PNG in code from the current panels (no model call). */
+  boardCompose(input: LibraryRef & { sceneId: string }): Promise<string>;
+  panelRevert(input: LibraryRef & { shotId: string; versionId: string }): Promise<void>;
+  boardStatus(
+    input: LibraryRef & {
+      sceneId: string;
+      status: "generating" | "in_review" | "awaiting_approval" | "needs_human" | "approved";
+      note: string | null;
+    },
+  ): Promise<void>;
+  boardApprove(input: LibraryRef & { sceneId: string; memberId: string }): Promise<void>;
+}
+
 /** Error types an activity throws that must never be retried by Temporal. */
 export const NON_RETRYABLE = [
   "BudgetExceededError",

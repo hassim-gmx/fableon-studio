@@ -13,3 +13,6 @@ export type { AssetDecision, LibraryWorkflowInput } from "./workflows/library";
 /** Library workflow per project and one workflow per asset. */
 export const libraryWorkflowId = (projectId: string): string => `library-${projectId}`;
 export const assetWorkflowIdFor = (assetId: string): string => `asset-${assetId}`;
+export type { PanelAction, StoryboardsWorkflowInput } from "./workflows/storyboard";
+export const storyboardsWorkflowId = (projectId: string): string => `storyboards-${projectId}`;
+export const boardWorkflowIdFor = (sceneId: string): string => `board-${sceneId}`;

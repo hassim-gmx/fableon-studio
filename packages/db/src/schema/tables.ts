@@ -271,6 +271,9 @@ export const scene = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
+    /** Storyboard progress for the scene (queued, generating, in_review, awaiting_approval, needs_human, approved). */
+    boardStatus: itemStatusEnum("board_status").notNull().default("queued"),
+    boardNote: text("board_note"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -306,6 +309,8 @@ export const shot = pgTable(
     keyframePlan: jsonb("keyframe_plan")
       .notNull()
       .default(sql`'{"slots":["start"]}'::jsonb`),
+    /** The panel version shown on the board; reverting moves this pointer and costs nothing. */
+    currentPanelVersionId: uuid("current_panel_version_id"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

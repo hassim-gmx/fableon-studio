@@ -3,3 +3,4 @@ export { helloWorkflow } from "./hello";
 export { smokeImageWorkflow } from "./smoke-image";
 export { intakeWorkflow } from "./intake";
 export { assetWorkflow, libraryWorkflow } from "./library";
+export { sceneBoardWorkflow, storyboardsWorkflow } from "./storyboard";

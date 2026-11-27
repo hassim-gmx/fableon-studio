@@ -17,6 +17,7 @@
     "@fastify/rate-limit": "11.3.0",
     "@sentry/node": "11.19.0",
     "@storyforge/bible": "workspace:*",
+    "@storyforge/compose": "workspace:*",
     "@storyforge/db": "workspace:*",
     "@storyforge/review": "workspace:*",
     "@storyforge/server-kit": "workspace:*",

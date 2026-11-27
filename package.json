@@ -66,6 +66,7 @@
   },
   "pnpm": {
     "onlyBuiltDependencies": [
+      "@resvg/resvg-js",
       "@swc/core",
       "@temporalio/core-bridge",
       "esbuild",

@@ -2,6 +2,7 @@
 
 import type { ProjectDetailDto } from "@storyforge/shared";
 import { useState } from "react";
+import { ImageViewer } from "../../../../../../components/image-viewer";
 import { usd } from "../../../../../../lib/format";
 import {
   type LibraryAsset,
@@ -45,6 +46,7 @@ export function LibraryStep({ p }: { p: ProjectDetailDto }) {
   const start = useStartLibrary(p.id);
   const approveAll = useApproveCategory(p.id);
   const [tab, setTab] = useState<(typeof CATEGORIES)[number]["key"]>("all");
+  const [viewing, setViewing] = useState<string | null>(null);
   const v = lib.data;
 
   if (!v)
@@ -107,6 +109,10 @@ export function LibraryStep({ p }: { p: ProjectDetailDto }) {
   const style = v.assets.find((a) => a.kind === "style");
   const blockedOnStyle = style && style.status !== "approved" && queued > 0;
   const kinds = CATEGORIES.filter((c) => c.key !== "all" && v.assets.some((a) => a.kind === c.key));
+  const viewable = shown
+    .map((a) => ({ a, ver: a.versions.find((x) => x.id === a.currentVersionId) ?? a.versions[0] }))
+    .filter((x) => x.ver?.url);
+  const viewIndex = viewable.findIndex((x) => x.a.id === viewing);
 
   return (
     <>
@@ -224,12 +230,72 @@ export function LibraryStep({ p }: { p: ProjectDetailDto }) {
               }}
             >
               {items.map((a) => (
-                <AssetCard key={a.id} a={a} projectId={p.id} canEdit={v.canEdit} />
+                <AssetCard
+                  key={a.id}
+                  a={a}
+                  projectId={p.id}
+                  canEdit={v.canEdit}
+                  onOpen={() => setViewing(a.id)}
+                />
               ))}
             </div>
           </section>
         );
       })}
+      {viewIndex >= 0 ? (
+        <ImageViewer
+          items={viewable.map(({ a, ver }) => ({
+            key: a.id,
+            title: a.name,
+            sub: `Library, ${CATEGORIES.find((c) => c.key === a.kind)?.label.toLowerCase() ?? a.kind}`,
+            url: ver?.url ?? null,
+            busy: a.status === "generating" || a.status === "in_review",
+            chip: STATUS[a.status] ?? { label: a.status, tone: "" },
+          }))}
+          index={viewIndex}
+          onIndex={(i) => setViewing(viewable[i]?.a.id ?? null)}
+          onClose={() => setViewing(null)}
+          tabs={[
+            {
+              key: "review",
+              label: "AI review",
+              render: () => {
+                const r = viewable[viewIndex]?.ver?.review;
+                return r ? (
+                  <>
+                    <div className="row between">
+                      <b>Score</b>
+                      <span className={`chip ${r.score >= 85 ? "pass" : "warn"}`}>
+                        {r.score} / 100
+                      </span>
+                    </div>
+                    <p className="small muted">{r.note}</p>
+                    <div className="checks">
+                      {r.attributes.map((c) => (
+                        <div key={c.name} style={{ display: "contents" }}>
+                          <span>
+                            {c.name}
+                            {c.verdict !== "pass" ? (
+                              <span className="tiny muted" style={{ display: "block" }}>
+                                {c.note}
+                              </span>
+                            ) : null}
+                          </span>
+                          <span className={`chip ${c.verdict === "pass" ? "pass" : "warn"}`}>
+                            {c.verdict}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <p className="small muted">Not reviewed yet.</p>
+                );
+              },
+            },
+          ]}
+        />
+      ) : null}
     </>
   );
 }
@@ -238,10 +304,12 @@ function AssetCard({
   a,
   projectId,
   canEdit,
+  onOpen,
 }: {
   a: LibraryAsset;
   projectId: string;
   canEdit: boolean;
+  onOpen: () => void;
 }) {
   const decide = useDecideAsset(projectId);
   const upload = useUploadReference(projectId);
@@ -265,11 +333,25 @@ function AssetCard({
     >
       <div className="art" style={{ aspectRatio: ratio(a.kind), borderRadius: 0 }}>
         {current?.url ? (
-          <img
-            src={current.url}
-            alt={a.name}
-            style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-          />
+          <button
+            type="button"
+            className="zoomable"
+            aria-label={`View ${a.name} full size`}
+            onClick={onOpen}
+            style={{
+              all: "unset",
+              display: "block",
+              width: "100%",
+              height: "100%",
+              cursor: "zoom-in",
+            }}
+          >
+            <img
+              src={current.url}
+              alt={a.name}
+              style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+            />
+          </button>
         ) : (
           <div
             className="stack"
@@ -385,7 +467,7 @@ function AssetCard({
                   type="submit"
                   disabled={comment.trim().length < 3 || decide.isPending}
                 >
-                  Redraw · about $0.02
+                  Redraw · about $0.05
                 </button>
               </div>
             </form>

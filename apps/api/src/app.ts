@@ -38,6 +38,7 @@ import {
   registerUploadedReference,
   startLibrary,
 } from "./services/library";
+import { approveBoard, changePanel, getBoards, revertPanel, startBoards } from "./services/boards";
 import { approvePlan, editBibleFile, getPlan, startIntake } from "./services/plan";
 import { confirmPlannerUpload, issuePlannerUpload } from "./services/uploads";
 import { SseHub } from "./sse";
@@ -589,6 +590,98 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         key,
       );
       return { status: 202, body: { status: "reviewing" } };
+    });
+    return reply.status(result.status).send(result.body);
+  });
+
+  // --- Storyboards ------------------------------------------------------------------------------
+  const sceneParams = z.object({ projectId: z.uuid(), sceneId: z.uuid() });
+  const panelParams = sceneParams.extend({ shotId: z.uuid() });
+  const pct = z.number().min(0).max(100);
+
+  app.get("/v1/projects/:projectId/boards", async (req) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    return getBoards(
+      deps.db,
+      deps.store,
+      principal,
+      projectId,
+      await deps.temporal().catch(() => undefined),
+    );
+  });
+
+  app.post("/v1/projects/:projectId/boards/start", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    const result = await idempotent(req, principal, "boards.start", async () => {
+      await startBoards(
+        deps.db,
+        await deps.temporal(),
+        principal,
+        projectId,
+        deps.queuePrefix,
+        deps.maxAttempts ?? 2,
+      );
+      return { status: 202, body: { status: "drawing" } };
+    });
+    return reply.status(result.status).send(result.body);
+  });
+
+  app.post("/v1/projects/:projectId/scenes/:sceneId/shots/:shotId/change", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId, sceneId, shotId } = panelParams.parse(req.params);
+    const body = z
+      .object({
+        comment: z.string().trim().min(3, "Say what to change in a few words").max(400),
+        area: z
+          .object({ x: pct, y: pct, w: pct.min(2), h: pct.min(2) })
+          .nullable()
+          .default(null),
+      })
+      .parse(req.body);
+    const result = await idempotent(req, principal, "panel.change", async () => {
+      await changePanel(
+        deps.db,
+        deps.redis,
+        await deps.temporal(),
+        principal,
+        projectId,
+        sceneId,
+        shotId,
+        body,
+      );
+      return { status: 202, body: { status: "redrawing" } };
+    });
+    return reply.status(result.status).send(result.body);
+  });
+
+  app.post("/v1/projects/:projectId/scenes/:sceneId/shots/:shotId/revert", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId, sceneId, shotId } = panelParams.parse(req.params);
+    const { versionId } = z.object({ versionId: z.uuid() }).parse(req.body);
+    const result = await idempotent(req, principal, "panel.revert", async () => {
+      await revertPanel(
+        deps.db,
+        deps.redis,
+        await deps.temporal(),
+        principal,
+        projectId,
+        sceneId,
+        shotId,
+        versionId,
+      );
+      return { status: 202, body: { status: "reverting" } };
+    });
+    return reply.status(result.status).send(result.body);
+  });
+
+  app.post("/v1/projects/:projectId/scenes/:sceneId/approve", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId, sceneId } = sceneParams.parse(req.params);
+    const result = await idempotent(req, principal, "board.approve", async () => {
+      await approveBoard(deps.db, deps.redis, await deps.temporal(), principal, projectId, sceneId);
+      return { status: 202, body: { status: "approved" } };
     });
     return reply.status(result.status).send(result.body);
   });

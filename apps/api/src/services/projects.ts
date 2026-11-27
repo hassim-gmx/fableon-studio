@@ -113,6 +113,10 @@ interface Row extends Record<string, unknown> {
   lib_approved: string | number;
   lib_waiting: string | number;
   lib_working: string | number;
+  board_total: string | number;
+  board_approved: string | number;
+  board_waiting: string | number;
+  board_working: string | number;
 }
 
 /** Items waiting on a person anywhere in the pipeline. Extended as later phases add tables. */
@@ -120,6 +124,7 @@ const awaitingSql = sql`(
   exists(select 1 from plan pl where pl.project_id = p.id and pl.status = 'parsed'
          and pl.version = (select max(version) from plan where project_id = p.id))
   or exists(select 1 from asset a where a.project_id = p.id and a.status = 'awaiting_approval')
+  or exists(select 1 from scene sc where sc.project_id = p.id and sc.board_status in ('awaiting_approval', 'needs_human'))
   or exists(select 1 from panel_version pv join shot s on s.id = pv.shot_id where s.project_id = p.id and pv.status = 'awaiting_approval')
   or exists(select 1 from keyframe k join keyframe_run r on r.id = k.run_id where r.project_id = p.id and k.status = 'awaiting_approval')
 )`;
@@ -132,6 +137,12 @@ function stepInputs(r: Row) {
       approved: Number(r.lib_approved),
       waiting: Number(r.lib_waiting),
       working: Number(r.lib_working),
+    },
+    boards: {
+      total: Number(r.board_total),
+      approved: Number(r.board_approved),
+      waiting: Number(r.board_waiting),
+      working: Number(r.board_working),
     },
   } as const;
 }
@@ -171,6 +182,10 @@ function selectProjects(principal: Principal) {
       (select count(*) from asset a where a.project_id = p.id and a.status = 'approved') as lib_approved,
       (select count(*) from asset a where a.project_id = p.id and a.status in ('awaiting_approval', 'needs_human')) as lib_waiting,
       (select count(*) from asset a where a.project_id = p.id and a.status in ('generating', 'in_review')) as lib_working,
+      (select count(*) from scene sc where sc.project_id = p.id) as board_total,
+      (select count(*) from scene sc where sc.project_id = p.id and sc.board_status = 'approved') as board_approved,
+      (select count(*) from scene sc where sc.project_id = p.id and sc.board_status in ('awaiting_approval', 'needs_human')) as board_waiting,
+      (select count(*) from scene sc where sc.project_id = p.id and sc.board_status in ('generating', 'in_review')) as board_working,
       ${awaitingSql} as awaiting,
       exists(select 1 from project_member pm where pm.project_id = p.id and pm.member_id = ${principal.memberId}
              and pm.role in ('owner', 'editor', 'reviewer')) as on_review_team

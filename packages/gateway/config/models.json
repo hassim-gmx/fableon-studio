@@ -16,7 +16,7 @@
       "textInputPer1M": 5,
       "imageInputPer1M": 8,
       "outputPer1M": 32,
-      "perImageEstimate": { "low": 0.02, "medium": 0.07, "high": 0.25 },
+      "perImageEstimate": { "low": 0.045, "medium": 0.06, "high": 0.25 },
       "limits": { "requestsPerMinute": 50, "tenantSharePct": 60 }
     }
   },

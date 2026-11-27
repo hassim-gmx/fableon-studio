@@ -1,0 +1,36 @@
+# ADR-0006: Storyboards: one workflow per scene, one review call per board, boards composed in code
+
+- Status: accepted
+- Date: 2026-11-28
+
+## Context
+Phase 4 turns the approved Bible and library into one storyboard per scene (KICKOFF 6.3). Panels must
+stay on model, every change must be cheap and reversible, text must never come from the image model,
+and many projects run at once.
+
+## Decision
+- `storyboardsWorkflow` per project runs the pilot scene (S01) first, then every other scene in
+  parallel, each as a child `sceneBoardWorkflow` keyed `board-{sceneId}`. Later scenes add the
+  approved pilot panel that shares their location and most cast as an extra reference.
+- Panel prompts are slot-based (`@storyforge/bible` `panelPrompt`) with at most 6 library refs
+  (style frame, cast, environment or location, close-up faces) plus the base and pilot panels.
+- One vision call reviews a whole scene (every panel at high detail, references at low detail).
+  A single-panel re-review sends its neighbours as context only. Expression and continuity warn;
+  other checks fail (`panelPasses`).
+- Failing panels are fixed automatically as an edit of the failing version with the reviewer's
+  fixDelta, capped at 2 attempts (ADR-0003), then the board goes to a person (`needs_human`).
+- A person's change is a signal: whole panel, or one area (a code-made mask; only that rectangle
+  is redrawn). Revert moves `shot.current_panel_version_id` and reuses that version's review:
+  no model call, no cost.
+- The board PNG is composed in code (`@storyforge/compose`: satori + resvg + sharp) on its own
+  `compose` queue, content-addressed in object storage, and recorded as a `board_version` with the
+  exact panel versions it shows. Recomposing costs nothing.
+- The API only reads state and sends signals; scene status is written at once so the screen never
+  looks idle.
+
+## Consequences
+- A scene costs about panels x $0.045 plus one review; the sample is about $0.85 before fixes.
+- Panel and board writes are idempotent per workflow step; a stopped run resumes with
+  `ALLOW_DUPLICATE_FAILED_ONLY` and keeps drawn panels.
+- Compose work (CPU, native code) scales separately from model queues.
+- Watch: one review call per scene grows with panel count; above about 12 panels split the call.

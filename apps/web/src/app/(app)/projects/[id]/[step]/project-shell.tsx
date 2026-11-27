@@ -9,6 +9,7 @@ import { ThemeButton } from "../../../../../components/theme-button";
 import { useProjectEvents } from "../../../../../lib/events";
 import { usd } from "../../../../../lib/format";
 import { useProject } from "../../../../../lib/queries";
+import { BoardsStep } from "./steps/boards-step";
 import { ImportStep } from "./steps/import-step";
 import { LibraryStep } from "./steps/library-step";
 import { PlanStep } from "./steps/plan-step";
@@ -132,6 +133,8 @@ export function ProjectShell({ id, step }: { id: string; step: ProjectStep }) {
             <PlanStep p={p} />
           ) : step === "library" ? (
             <LibraryStep p={p} />
+          ) : step === "boards" && current?.state !== "locked" ? (
+            <BoardsStep p={p} />
           ) : (
             <LockedStep label={current?.label ?? ""} meta={current?.meta ?? ""} />
           )}

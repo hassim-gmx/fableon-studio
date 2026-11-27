@@ -7,6 +7,7 @@
 | 2026-11-27 | Phase 1 organisation, projects, shell | Built, waiting on keys to try in the browser and deploy | Clerk sign-in, just-in-time org/member provisioning + webhooks, project create with presigned PDF upload, home (tabs, search, waiting on you, activity), project shell (9-step rail, presence, theme). 130 tests pass. On feature/phase-1-shell. |
 | 2026-11-27 | Phase 2 intake and Production Bible | Done | PDF text, model extraction, header check, extras, Bible (31 files, versioned), intake workflow with approve signal, Import and Plan screens. Sample: 3/17/13/73 s, villagers, 14 expressions, 19 keyframes. Intake cost $0.08. On feature/phase-2-intake. |
 | 2026-11-28 | Phase 3 library | Done | Library and per-asset workflows (style first, then characters, extras, locations, props; faces after their character, environments after their location), AI review per attribute, auto-fix (2 attempts), approve / request a change / use my own image, lock at final quality, caption write-back to the Bible. Sample: 34 references, estimate $3.39. On feature/phase-3-library. |
+| 2026-11-28 | Phase 4 storyboards | Built, ready to try | Pilot scene first, then the rest in parallel (ADR-0006). Slot prompts with library refs, one AI review call per board, auto-fix capped at 2, change a whole panel or one dragged area, free revert, boards and captions composed in code (`@storyforge/compose`). Full-screen viewer for panels and library images. Image estimates updated from the ledger (low $0.045). Sample: 17 panels, about $0.85. 178 tests pass. Migration 0003 applied on Railway. On feature/phase-4-storyboards. |
 
 ## Phase 0 acceptance
 
@@ -36,3 +37,4 @@
 - Keyframes may pass on the vision review alone when the Modal scorer is not configured (ADR-0003). Production fix: require the identity score.
 - Langfuse and OpenTelemetry tracing are not wired yet (trace IDs and Sentry are). Fix: Phase 9.
 - Overnight lane for single gateway calls is refused until Phase 6; batch file building and result splitting are done and tested.
+- One board review call covers every panel in a scene. Fine up to about 12 panels. Production fix: split larger scenes into overlapping review windows.

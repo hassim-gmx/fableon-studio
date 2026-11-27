@@ -11,7 +11,10 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource/instrument-sans": "5.3.0",
+    "@resvg/resvg-js": "2.6.2",
     "@storyforge/bible": "workspace:*",
+    "@storyforge/compose": "workspace:*",
     "@storyforge/db": "workspace:*",
     "@storyforge/gateway": "workspace:*",
     "@storyforge/review": "workspace:*",
@@ -25,6 +28,8 @@
     "ioredis": "5.11.1",
     "pdfjs-dist": "4.10.38",
     "pino": "9.14.0",
+    "satori": "0.18.4",
+    "sharp": "0.34.5",
     "zod": "4.6.7"
   },
   "devDependencies": {

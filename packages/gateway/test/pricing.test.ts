@@ -45,7 +45,7 @@ describe("pricing", () => {
   });
 
   it("estimates images from the configured per-image rate", () => {
-    expect(p.imageEstimateMicros("gpt-image-2.6-sunburst", "low")).toBe(usdToMicros(0.02));
+    expect(p.imageEstimateMicros("gpt-image-2.6-sunburst", "low")).toBe(usdToMicros(0.045));
     expect(p.imageEstimateMicros("gpt-image-2.6-sunburst", "high", true)).toBe(usdToMicros(0.125));
   });
 

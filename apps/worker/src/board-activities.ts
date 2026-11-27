@@ -1,0 +1,505 @@
+import { panelPrompt, panelRefSlugs, type ShotFile } from "@storyforge/bible";
+import { areaMask, captionLine, composeBoard, imageSize, shortAction } from "@storyforge/compose";
+import { type Database, readBible, tables, withTenant } from "@storyforge/db";
+import type { Gateway } from "@storyforge/gateway";
+import { boardReview, panelPasses } from "@storyforge/review";
+import {
+  contentKey,
+  type ObjectStore,
+  publishProjectEvent,
+  type Redis,
+  sha256,
+} from "@storyforge/server-kit";
+import type { LibraryRef, PanelResult, StoryboardActivities } from "@storyforge/workflows";
+import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+
+export interface BoardDeps {
+  db: Database;
+  redis: Redis;
+  store: ObjectStore;
+  gateway: Gateway;
+  passScore: number;
+}
+
+const PANEL_SIZE = "1536x864";
+
+const REVIEW_SYSTEM = `You are a strict continuity supervisor reviewing storyboard panels for an animated film.
+For every panel listed under "Judge", grade each check pass, warn or fail against its shot spec and the references:
+needed (shows the shot's beat, not a near duplicate of a neighbour), characters (exactly the cast, nobody missing or extra),
+identity (faces and hair match the character references), wardrobe_props (clothes and signature props match), expression
+(matches the emotion and delivery), framing (framing, camera and angle as specified), location_time (right place and time
+of day), continuity (consistent with neighbouring panels: props, hands, screen direction, light), technical (anatomy, no
+artefacts, 16:9), story_rules (the story rules hold), clean_frame (no text, letters, speech bubbles or watermarks).
+score 0 to 100. note: one or two plain sentences for the creator. fixDelta: the smallest instruction that fixes the
+failures, or null. Panels under "Context" are neighbours shown for continuity only; do not return results for them.`;
+
+export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
+  const { db, redis, store, gateway } = deps;
+
+  async function load(ref: LibraryRef) {
+    return withTenant(db, ref.tenantId, async (tx) => {
+      const bibleRows = await readBible(tx, ref.projectId);
+      const project = (
+        await tx.select().from(tables.project).where(eq(tables.project.id, ref.projectId)).limit(1)
+      )[0];
+      return {
+        bible: new Map([...bibleRows].map(([p, f]) => [p, f.json])),
+        capUsd: project?.budgetCapUsd ?? null,
+        title: project?.name ?? "",
+      };
+    });
+  }
+
+  async function lockedRefs(ref: LibraryRef): Promise<Map<string, string>> {
+    const rows = await withTenant(db, ref.tenantId, (tx) =>
+      tx
+        .select({ slug: tables.asset.slug, key: tables.assetVersion.imageKey })
+        .from(tables.asset)
+        .innerJoin(tables.assetVersion, eq(tables.assetVersion.id, tables.asset.lockedVersionId))
+        .where(eq(tables.asset.projectId, ref.projectId)),
+    );
+    return new Map(rows.flatMap((r) => (r.key ? [[r.slug, r.key] as const] : [])));
+  }
+
+  async function sceneShots(ref: LibraryRef, sceneId: string) {
+    return withTenant(db, ref.tenantId, (tx) =>
+      tx
+        .select()
+        .from(tables.shot)
+        .where(eq(tables.shot.sceneId, sceneId))
+        .orderBy(asc(tables.shot.ordinal)),
+    );
+  }
+
+  async function event(ref: LibraryRef) {
+    await publishProjectEvent(redis, {
+      type: "project.updated",
+      projectId: ref.projectId,
+      at: new Date().toISOString(),
+    });
+  }
+
+  return {
+    async boardsPrepare(ref) {
+      return withTenant(db, ref.tenantId, async (tx) => {
+        const scenes = await tx
+          .select()
+          .from(tables.scene)
+          .where(eq(tables.scene.projectId, ref.projectId))
+          .orderBy(asc(tables.scene.ordinal));
+        return scenes.map((s) => ({
+          sceneId: s.id,
+          code: s.code,
+          approved: s.boardStatus === "approved",
+        }));
+      });
+    },
+
+    async scenePanels(input) {
+      const shots = await sceneShots(input, input.sceneId);
+      const ids = shots.map((s) => s.currentPanelVersionId).filter((x): x is string => x !== null);
+      const versions = ids.length
+        ? await withTenant(db, input.tenantId, (tx) =>
+            tx
+              .select({
+                id: tables.panelVersion.id,
+                reviewId: tables.panelVersion.reviewId,
+                status: tables.panelVersion.status,
+              })
+              .from(tables.panelVersion)
+              .where(inArray(tables.panelVersion.id, ids)),
+          )
+        : [];
+      return shots.map((s) => {
+        const v = versions.find((x) => x.id === s.currentPanelVersionId);
+        return {
+          shotId: s.id,
+          code: s.code,
+          versionId: v?.id ?? null,
+          reviewed: Boolean(v?.reviewId),
+          pass: v?.status === "awaiting_approval" || v?.status === "approved",
+        };
+      });
+    },
+
+    async panelGenerate(input) {
+      const { bible, capUsd } = await load(input);
+      const shotRow = (
+        await withTenant(db, input.tenantId, (tx) =>
+          tx.select().from(tables.shot).where(eq(tables.shot.id, input.shotId)).limit(1),
+        )
+      )[0];
+      if (!shotRow) throw new Error("Shot not found");
+      const shot = bible.get(`shots/${shotRow.code}`) as ShotFile | undefined;
+      if (!shot) throw new Error(`No Bible file for ${shotRow.code}`);
+      const locked = await lockedRefs(input);
+      const refs: { key: string; role: string }[] = [];
+      let baseVersion: { id: string; key: string } | null = null;
+      if (input.baseVersionId) {
+        const b = (
+          await withTenant(db, input.tenantId, (tx) =>
+            tx
+              .select({ id: tables.panelVersion.id, key: tables.panelVersion.imageKey })
+              .from(tables.panelVersion)
+              .where(eq(tables.panelVersion.id, input.baseVersionId ?? ""))
+              .limit(1),
+          )
+        )[0];
+        if (b?.key) {
+          baseVersion = { id: b.id, key: b.key };
+          refs.push({ key: b.key, role: "base" });
+        }
+      }
+      for (const slug of panelRefSlugs(shot, new Set(locked.keys()))) {
+        const key = locked.get(slug);
+        if (key) refs.push({ key, role: slug });
+      }
+      // Pilot panels as extra references for later scenes: the pilot panel sharing this place and most cast.
+      let hasPrevious = false;
+      if (input.pilotSceneCode && refs.length < 7) {
+        const pilot = await withTenant(db, input.tenantId, (tx) =>
+          tx
+            .select({
+              cast: tables.shot.castSlugs,
+              location: tables.shot.locationSlug,
+              key: tables.panelVersion.imageKey,
+            })
+            .from(tables.shot)
+            .innerJoin(tables.scene, eq(tables.scene.id, tables.shot.sceneId))
+            .innerJoin(
+              tables.panelVersion,
+              eq(tables.panelVersion.id, tables.shot.currentPanelVersionId),
+            )
+            .where(
+              and(
+                eq(tables.scene.projectId, input.projectId),
+                eq(tables.scene.code, input.pilotSceneCode ?? ""),
+                eq(tables.scene.boardStatus, "approved"),
+              ),
+            ),
+        );
+        const best = pilot
+          .filter((p) => p.location === shot.location && p.key)
+          .sort(
+            (a, b) =>
+              b.cast.filter((c) => shot.cast.includes(c)).length -
+              a.cast.filter((c) => shot.cast.includes(c)).length,
+          )[0];
+        if (best?.key) {
+          refs.push({ key: best.key, role: "pilot" });
+          hasPrevious = true;
+        }
+      }
+
+      let mask: { key: string } | undefined;
+      if (input.area && baseVersion) {
+        const bytes = await store.get(baseVersion.key);
+        if (bytes) {
+          const { width, height } = await imageSize(bytes);
+          const png = await areaMask(width, height, input.area);
+          const key = contentKey(input.tenantId, "masks", sha256(png), "png");
+          await store.put(key, png, "image/png");
+          mask = { key };
+        }
+      }
+
+      const prompt = panelPrompt(shot, bible, { fixDelta: input.fixDelta, hasPrevious });
+      const res = await gateway.image({
+        tenantId: input.tenantId,
+        projectId: input.projectId,
+        shotId: shot.id,
+        step: input.fixDelta ? (input.area ? "panel area edit" : "panel fix") : "storyboard panel",
+        lane: "live",
+        attempt: input.attempt,
+        budget: { projectCapUsd: capUsd },
+        promptSpec: { prompt },
+        refs,
+        ...(mask ? { mask } : {}),
+        quality: "low",
+        size: PANEL_SIZE,
+        variant: input.attempt,
+      });
+      return withTenant(db, input.tenantId, async (tx) => {
+        const n = await tx
+          .select({ v: sql<string>`coalesce(max(${tables.panelVersion.version}), 0)` })
+          .from(tables.panelVersion)
+          .where(eq(tables.panelVersion.shotId, input.shotId));
+        const row = await tx
+          .insert(tables.panelVersion)
+          .values({
+            tenantId: input.tenantId,
+            shotId: input.shotId,
+            version: Number(n[0]?.v ?? 0) + 1,
+            parentVersionId: input.baseVersionId,
+            imageKey: res.imageKey,
+            width: res.width,
+            height: res.height,
+            quality: "low",
+            promptHash: res.usage.requestHash,
+            promptSpecJson: { prompt, refs, fixDelta: input.fixDelta, area: input.area },
+            inputRefs: { refs: refs.map((r) => r.role), base: input.baseVersionId },
+            attempt: input.attempt,
+            status: "in_review",
+            costUsd: res.usage.costUsd,
+          })
+          .returning({ id: tables.panelVersion.id });
+        const id = row[0]?.id ?? "";
+        await tx
+          .update(tables.shot)
+          .set({ currentPanelVersionId: id })
+          .where(eq(tables.shot.id, input.shotId));
+        return id;
+      });
+    },
+
+    async boardReview(input): Promise<PanelResult[]> {
+      const { bible, capUsd } = await load(input);
+      const shots = await sceneShots(input, input.sceneId);
+      const locked = await lockedRefs(input);
+      const ids = shots.map((s) => s.currentPanelVersionId).filter((x): x is string => x !== null);
+      const versions = ids.length
+        ? await withTenant(db, input.tenantId, (tx) =>
+            tx.select().from(tables.panelVersion).where(inArray(tables.panelVersion.id, ids)),
+          )
+        : [];
+      const judged = new Set(input.shotIds);
+      // Judge the listed panels; for a single-panel re-review include its neighbours as context.
+      const order = shots
+        .map((s, i) => ({ s, i }))
+        .filter(
+          ({ s, i }) =>
+            judged.has(s.id) ||
+            (input.shotIds.length < shots.length &&
+              shots.slice(Math.max(0, i - 1), i + 2).some((n) => judged.has(n.id))),
+        );
+      const images: { key: string; detail: "low" | "high" }[] = [];
+      const labels: string[] = [];
+      for (const { s } of order) {
+        const v = versions.find((x) => x.id === s.currentPanelVersionId);
+        if (!v?.imageKey) continue;
+        images.push({ key: v.imageKey, detail: judged.has(s.id) ? "high" : "low" });
+        const spec = bible.get(`shots/${s.code}`) as ShotFile;
+        labels.push(
+          `Image ${images.length}: ${judged.has(s.id) ? "Judge" : "Context"} ${s.code} ${JSON.stringify({ framing: spec.framing, camera: spec.camera, angle: spec.angle, cast: spec.cast, location: spec.location, timeOfDay: spec.timeOfDay, action: spec.action, emotion: spec.emotion, dialogue: spec.dialogue, faces: spec.faces })}`,
+        );
+      }
+      const cast = [...new Set(order.flatMap(({ s }) => s.castSlugs))];
+      for (const slug of ["style-frame", ...cast]) {
+        const key = locked.get(slug);
+        if (!key) continue;
+        images.push({ key, detail: "low" });
+        labels.push(
+          `Image ${images.length}: reference ${slug === "style-frame" ? "style frame" : `for ${slug}`}`,
+        );
+      }
+      const rules =
+        (bible.get("film") as { storyRules?: { rule: string }[] } | undefined)?.storyRules?.map(
+          (r) => r.rule,
+        ) ?? [];
+      const r = await gateway.vision({
+        tenantId: input.tenantId,
+        projectId: input.projectId,
+        shotId: `BOARD:${(shots[0]?.code ?? "S00").slice(0, 3)}`,
+        step: "storyboard review",
+        lane: "live",
+        attempt: input.attempt,
+        budget: { projectCapUsd: capUsd },
+        messages: [
+          { role: "system", content: REVIEW_SYSTEM },
+          { role: "user", content: `Story rules: ${rules.join(" | ")}\n${labels.join("\n")}` },
+        ],
+        images,
+        schema: boardReview,
+        schemaName: "board_review",
+        maxOutputTokens: 4000,
+      });
+      const out: PanelResult[] = [];
+      await withTenant(db, input.tenantId, async (tx) => {
+        for (const s of shots.filter((x) => judged.has(x.id))) {
+          const p = r.json.panels.find((x) => x.shotId === s.code);
+          const v = versions.find((x) => x.id === s.currentPanelVersionId);
+          if (!p || !v) continue;
+          const d = panelPasses(p, deps.passScore);
+          const rev = await tx
+            .insert(tables.review)
+            .values({
+              tenantId: input.tenantId,
+              projectId: input.projectId,
+              targetType: "panel_version",
+              targetId: v.id,
+              verdict: d.pass ? (d.warnings.length ? "warn" : "pass") : "fail",
+              score: p.score,
+              checksJson: p.checks,
+              scoresJson: { reasons: d.reasons, warnings: d.warnings },
+              note: p.note,
+              fixDelta: p.fixDelta,
+              model: r.usage.model,
+            })
+            .returning({ id: tables.review.id });
+          await tx
+            .update(tables.panelVersion)
+            .set({ reviewId: rev[0]?.id ?? null, status: d.pass ? "awaiting_approval" : "failed" })
+            .where(eq(tables.panelVersion.id, v.id));
+          out.push({
+            shotId: s.id,
+            versionId: v.id,
+            pass: d.pass,
+            score: p.score,
+            fixDelta: p.fixDelta ?? d.reasons.join("; "),
+          });
+        }
+      });
+      // A panel the reviewer skipped is treated as needing a person, never as passed.
+      for (const s of shots.filter(
+        (x) => judged.has(x.id) && !out.some((o) => o.shotId === x.id),
+      )) {
+        if (s.currentPanelVersionId)
+          out.push({
+            shotId: s.id,
+            versionId: s.currentPanelVersionId,
+            pass: false,
+            score: 0,
+            fixDelta: null,
+          });
+      }
+      return out;
+    },
+
+    async boardCompose(input) {
+      const { bible, title } = await load(input);
+      const shots = await sceneShots(input, input.sceneId);
+      const scene = (
+        await withTenant(db, input.tenantId, (tx) =>
+          tx.select().from(tables.scene).where(eq(tables.scene.id, input.sceneId)).limit(1),
+        )
+      )[0];
+      if (!scene) throw new Error("Scene not found");
+      const versions = await withTenant(db, input.tenantId, (tx) =>
+        tx
+          .select()
+          .from(tables.panelVersion)
+          .where(
+            inArray(
+              tables.panelVersion.id,
+              shots.map((s) => s.currentPanelVersionId).filter((x): x is string => x !== null),
+            ),
+          ),
+      );
+      const panels = [];
+      for (const s of shots) {
+        const v = versions.find((x) => x.id === s.currentPanelVersionId);
+        const bytes = v?.imageKey ? await store.get(v.imageKey) : null;
+        if (!bytes) throw new Error(`Panel ${s.code} has no image yet`);
+        const spec = bible.get(`shots/${s.code}`) as ShotFile;
+        panels.push({
+          image: bytes,
+          shotId: s.code,
+          framing: spec.framing,
+          action: shortAction(spec.action),
+          line: captionLine(spec.dialogue, spec.sound),
+        });
+      }
+      const film = bible.get("film") as { title?: string } | undefined;
+      const board = await composeBoard({
+        filmTitle: film?.title ?? title,
+        sceneNumber: scene.ordinal,
+        sceneName: scene.name,
+        panels,
+      });
+      const key = contentKey(input.tenantId, "boards", sha256(board.png), "png");
+      await store.put(key, board.png, "image/png");
+      const id = await withTenant(db, input.tenantId, async (tx) => {
+        const n = await tx
+          .select({ v: sql<string>`coalesce(max(${tables.boardVersion.version}), 0)` })
+          .from(tables.boardVersion)
+          .where(eq(tables.boardVersion.sceneId, input.sceneId));
+        const row = await tx
+          .insert(tables.boardVersion)
+          .values({
+            tenantId: input.tenantId,
+            sceneId: input.sceneId,
+            version: Number(n[0]?.v ?? 0) + 1,
+            imageKey: key,
+            panelVersionIds: shots.map((s) => s.currentPanelVersionId ?? ""),
+            layout: board.layout,
+            status: "awaiting_approval",
+          })
+          .returning({ id: tables.boardVersion.id });
+        return row[0]?.id ?? "";
+      });
+      await event(input);
+      return id;
+    },
+
+    async panelRevert(input) {
+      await withTenant(db, input.tenantId, async (tx) => {
+        const v = await tx
+          .select({ id: tables.panelVersion.id })
+          .from(tables.panelVersion)
+          .where(
+            and(
+              eq(tables.panelVersion.id, input.versionId),
+              eq(tables.panelVersion.shotId, input.shotId),
+            ),
+          )
+          .limit(1);
+        if (!v[0]) throw new Error("That version does not belong to this shot");
+        await tx
+          .update(tables.shot)
+          .set({ currentPanelVersionId: input.versionId })
+          .where(eq(tables.shot.id, input.shotId));
+      });
+    },
+
+    async boardStatus(input) {
+      await withTenant(db, input.tenantId, (tx) =>
+        tx
+          .update(tables.scene)
+          .set({ boardStatus: input.status, boardNote: input.note })
+          .where(eq(tables.scene.id, input.sceneId)),
+      );
+      await event(input);
+    },
+
+    async boardApprove(input) {
+      await withTenant(db, input.tenantId, async (tx) => {
+        const board = (
+          await tx
+            .select()
+            .from(tables.boardVersion)
+            .where(eq(tables.boardVersion.sceneId, input.sceneId))
+            .orderBy(desc(tables.boardVersion.version))
+            .limit(1)
+        )[0];
+        await tx
+          .update(tables.scene)
+          .set({ boardStatus: "approved", boardNote: null })
+          .where(eq(tables.scene.id, input.sceneId));
+        if (board) {
+          await tx
+            .update(tables.boardVersion)
+            .set({ status: "approved" })
+            .where(eq(tables.boardVersion.id, board.id));
+          await tx
+            .update(tables.panelVersion)
+            .set({ status: "approved" })
+            .where(inArray(tables.panelVersion.id, board.panelVersionIds));
+          await tx.insert(tables.approval).values({
+            tenantId: input.tenantId,
+            projectId: input.projectId,
+            entityType: "board",
+            entityId: input.sceneId,
+            versionId: board.id,
+            decision: "approved",
+            actorMemberId: input.memberId,
+          });
+        }
+        await tx
+          .update(tables.project)
+          .set({ updatedAt: new Date() })
+          .where(and(eq(tables.project.id, input.projectId), isNotNull(tables.project.id)));
+      });
+      await event(input);
+    },
+  };
+}

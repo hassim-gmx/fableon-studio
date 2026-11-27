@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { type AssetReview, assetPasses } from "../src/index";
+import {
+  type AssetReview,
+  assetPasses,
+  boardReview,
+  PANEL_CHECKS,
+  type PanelReview,
+  panelPasses,
+} from "../src/index";
 
 const base: AssetReview = {
   verdict: "pass",
@@ -42,5 +49,42 @@ describe("asset pass rule", () => {
   });
   it("allows groups for extras", () => {
     expect(assetPasses({ ...base, oneSubject: false }, { singleSubject: false }).pass).toBe(true);
+  });
+});
+
+describe("panel pass rule", () => {
+  const checks = Object.fromEntries(
+    PANEL_CHECKS.map((c) => [c, "pass" as const]),
+  ) as PanelReview["checks"];
+  const panel: PanelReview = {
+    shotId: "S01_SH01",
+    verdict: "pass",
+    score: 90,
+    checks,
+    note: "",
+    fixDelta: null,
+  };
+
+  it("passes a clean panel", () => {
+    expect(panelPasses(panel, 85)).toEqual({ pass: true, reasons: [], warnings: [] });
+  });
+  it("fails on a hard check or a low score", () => {
+    expect(panelPasses({ ...panel, checks: { ...checks, identity: "fail" } }, 85).reasons).toEqual([
+      "Failed: identity",
+    ]);
+    expect(panelPasses({ ...panel, score: 70 }, 85).pass).toBe(false);
+  });
+  it("only warns on expression and continuity", () => {
+    const r = panelPasses(
+      { ...panel, checks: { ...checks, expression: "fail", continuity: "warn" } },
+      85,
+    );
+    expect(r).toEqual({ pass: true, reasons: [], warnings: ["expression", "continuity"] });
+  });
+  it("parses a board review with every check", () => {
+    expect(boardReview.parse({ panels: [panel], boardNote: "" }).panels).toHaveLength(1);
+    expect(() =>
+      boardReview.parse({ panels: [{ ...panel, checks: {} }], boardNote: "" }),
+    ).toThrow();
   });
 });

@@ -365,3 +365,156 @@ export const useUploadReference = (id: string) =>
       body: { key: up.key },
     });
   });
+
+// --- Storyboards ------------------------------------------------------------------------------
+
+export interface Area {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+export interface PanelVersion {
+  id: string;
+  version: number;
+  url: string | null;
+  costUsd: number;
+  createdAt: string;
+  origin: "draw" | "fix" | "change" | "area";
+  comment: string | null;
+  review: {
+    verdict: string;
+    score: number;
+    note: string;
+    checks: { name: string; verdict: string; note: string }[];
+  } | null;
+}
+export interface Panel {
+  shotId: string;
+  code: string;
+  framing: string;
+  camera: string;
+  angle: string | null;
+  seconds: number;
+  action: string;
+  caption: { action: string; line: string };
+  cast: string[];
+  location: string;
+  currentVersionId: string | null;
+  versions: PanelVersion[];
+}
+export interface SceneBoard {
+  sceneId: string;
+  code: string;
+  ordinal: number;
+  name: string;
+  status: string;
+  note: string | null;
+  board: { id: string; version: number; url: string | null; layout: string; status: string } | null;
+  panels: Panel[];
+}
+export interface BoardsView {
+  started: boolean;
+  running: boolean;
+  libraryReady: boolean;
+  libraryPending: number;
+  canEdit: boolean;
+  estimate: { panels: number; usd: number };
+  spentUsd: number;
+  scenes: SceneBoard[];
+}
+
+export const boardsKey = (id: string) => ["boards", id] as const;
+
+export function useBoards(id: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: boardsKey(id),
+    queryFn: () => api<BoardsView>(`/v1/projects/${id}/boards`),
+    // Live events refresh instantly; poll while drawing as a safety net, and refresh signed URLs.
+    refetchInterval: (q) =>
+      q.state.data?.scenes.some((s) => s.status === "generating" || s.status === "in_review")
+        ? 5000
+        : 5 * 60_000,
+  });
+}
+
+function useBoardMutation<V>(
+  id: string,
+  fn: (api: ReturnType<typeof useApi>, v: V) => Promise<unknown>,
+  optimistic?: (scenes: SceneBoard[], v: V) => SceneBoard[],
+) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: V) => fn(api, v),
+    onMutate: async (v: V) => {
+      if (!optimistic) return { previous: undefined };
+      await qc.cancelQueries({ queryKey: boardsKey(id) });
+      const previous = qc.getQueryData<BoardsView>(boardsKey(id));
+      if (previous)
+        qc.setQueryData<BoardsView>(boardsKey(id), {
+          ...previous,
+          scenes: optimistic(previous.scenes, v),
+        });
+      return { previous };
+    },
+    onError: (_err, _v, ctx) => {
+      if (ctx?.previous) qc.setQueryData(boardsKey(id), ctx.previous);
+    },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: boardsKey(id) });
+      void qc.invalidateQueries({ queryKey: qk.project(id) });
+    },
+  });
+}
+
+const sceneState = (scenes: SceneBoard[], sceneId: string, status: string, note: string | null) =>
+  scenes.map((s) => (s.sceneId === sceneId ? { ...s, status, note } : s));
+
+export const useStartBoards = (id: string) =>
+  useBoardMutation<null>(id, (api) =>
+    api(`/v1/projects/${id}/boards/start`, { method: "POST", body: {} }),
+  );
+
+export const useChangePanel = (id: string) =>
+  useBoardMutation<{ sceneId: string; shotId: string; comment: string; area: Area | null }>(
+    id,
+    (api, v) =>
+      api(`/v1/projects/${id}/scenes/${v.sceneId}/shots/${v.shotId}/change`, {
+        method: "POST",
+        body: { comment: v.comment, area: v.area },
+      }),
+    (scenes, v) =>
+      sceneState(scenes, v.sceneId, "generating", "Redrawing one panel with your change…"),
+  );
+
+export const useRevertPanel = (id: string) =>
+  useBoardMutation<{ sceneId: string; shotId: string; versionId: string }>(
+    id,
+    (api, v) =>
+      api(`/v1/projects/${id}/scenes/${v.sceneId}/shots/${v.shotId}/revert`, {
+        method: "POST",
+        body: { versionId: v.versionId },
+      }),
+    (scenes, v) =>
+      scenes.map((s) =>
+        s.sceneId === v.sceneId
+          ? {
+              ...s,
+              status: "generating",
+              note: "Switching back to the earlier version…",
+              panels: s.panels.map((p) =>
+                p.shotId === v.shotId ? { ...p, currentVersionId: v.versionId } : p,
+              ),
+            }
+          : s,
+      ),
+  );
+
+export const useApproveBoard = (id: string) =>
+  useBoardMutation<string>(
+    id,
+    (api, sceneId) => api(`/v1/projects/${id}/scenes/${sceneId}/approve`, { method: "POST" }),
+    (scenes, sceneId) => sceneState(scenes, sceneId, "approved", null),
+  );

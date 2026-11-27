@@ -22,4 +22,35 @@ describe("pipeline steps", () => {
     expect(p.steps[1]).toMatchObject({ state: "done", meta: "Approved" });
     expect(p.currentStep).toBe("library");
   });
+
+  it("opens storyboards once the whole library is approved", () => {
+    const lib = { total: 5, approved: 5, waiting: 0, working: 0 };
+    const p = deriveSteps({
+      planner: "approved",
+      library: lib,
+      boards: { total: 3, approved: 1, waiting: 1, working: 0 },
+    });
+    expect(p.steps[2]).toMatchObject({ state: "done" });
+    expect(p.currentStep).toBe("boards");
+    expect(p.steps[3]).toMatchObject({ state: "current", meta: "1 board waits on you" });
+  });
+
+  it("keeps storyboards locked while the library is still open", () => {
+    const p = deriveSteps({
+      planner: "approved",
+      library: { total: 5, approved: 3, waiting: 2, working: 0 },
+      boards: { total: 3, approved: 0, waiting: 0, working: 0 },
+    });
+    expect(p.steps[3]?.state).toBe("locked");
+  });
+
+  it("marks storyboards done when every board is approved", () => {
+    const lib = { total: 5, approved: 5, waiting: 0, working: 0 };
+    const p = deriveSteps({
+      planner: "approved",
+      library: lib,
+      boards: { total: 3, approved: 3, waiting: 0, working: 0 },
+    });
+    expect(p.steps[3]).toMatchObject({ state: "done", meta: "All approved" });
+  });
 });

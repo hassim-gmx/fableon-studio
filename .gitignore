@@ -38,3 +38,7 @@ spike-output/
 .vscode/*
 !.vscode/extensions.json
 .next-verify/
+
+# Office lock files
+.~*
+~$*

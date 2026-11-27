@@ -9,6 +9,7 @@ import { sql } from "drizzle-orm";
 import { existsSync } from "node:fs";
 import { createActivities } from "./activities";
 import { createIntakeActivities } from "./intake-activities";
+import { createBoardActivities } from "./board-activities";
 import { createLibraryActivities } from "./library-activities";
 
 loadRootEnv();
@@ -51,6 +52,7 @@ const activities = {
     passScore: env.REVIEW_PASS_SCORE,
     lockQuality: env.LIBRARY_LOCK_QUALITY,
   }),
+  ...createBoardActivities({ db: db.db, redis, store, gateway, passScore: env.REVIEW_PASS_SCORE }),
 };
 const concurrency: Record<string, number> = {
   text: 32,
