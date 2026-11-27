@@ -1,0 +1,23 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": ["tsconfig.base.json"],
+  "globalPassThroughEnv": ["APP_ENV", "LOG_LEVEL", "CI"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["^typecheck"],
+      "outputs": []
+    },
+    "test": {
+      "outputs": ["coverage/**"],
+      "passThroughEnv": ["TEST_*", "REDIS_URL", "DATABASE_URL", "DATABASE_URL_UNPOOLED"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    }
+  }
+}

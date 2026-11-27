@@ -1,0 +1,36 @@
+{
+  "name": "@storyforge/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --clear-screen=false src/main.ts",
+    "build": "tsup && tsx scripts/bundle-workflows.ts",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@storyforge/db": "workspace:*",
+    "@storyforge/gateway": "workspace:*",
+    "@storyforge/server-kit": "workspace:*",
+    "@storyforge/shared": "workspace:*",
+    "@storyforge/workflows": "workspace:*",
+    "@temporalio/activity": "1.27.0",
+    "@temporalio/worker": "1.27.0",
+    "@temporalio/workflow": "1.27.0",
+    "drizzle-orm": "0.45.4",
+    "ioredis": "5.11.1",
+    "pino": "9.14.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@temporalio/client": "1.27.0",
+    "@temporalio/testing": "1.27.0",
+    "@types/node": "22.20.7",
+    "tsup": "8.5.1",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}

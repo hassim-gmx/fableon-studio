@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "storyforge-local",
+      "credentials": [{ "accessKey": "storyforge", "secretKey": "storyforge-dev-secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

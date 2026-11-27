@@ -1,0 +1,10 @@
+pnpm-lock.yaml
+**/dist
+**/.next
+**/coverage
+**/next-env.d.ts
+packages/db/migrations
+# Planning documents are authored outside the repo; keep them byte-for-byte.
+docs
+CLAUDE.md
+START_HERE.md

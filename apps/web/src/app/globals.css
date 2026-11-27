@@ -1,0 +1,113 @@
+@import "tailwindcss";
+
+/*
+ * Theme tokens from docs/mockup/storyforge-mockup.html. The colours are a temporary theme
+ * (KICKOFF section 1); components use tokens only, so a rebrand changes this file alone.
+ */
+:root {
+  --bg: #f1f2f5;
+  --surface: #ffffff;
+  --surface-2: #e8ebf0;
+  --ink: #1e2330;
+  --ink-2: #5a6273;
+  --line: #d7dbe2;
+  --primary: #2f4a8a;
+  --primary-ink: #ffffff;
+  --primary-soft: #e3e9f6;
+  --attn: #9a6a06;
+  --attn-bg: #fbefcf;
+  --pass: #46652a;
+  --pass-bg: #e4eeda;
+  --fail: #a23a28;
+  --fail-bg: #f6e0da;
+  --rail: #1e2a45;
+  --rail-ink: #e6eaf2;
+  --rail-dim: #9ba7c0;
+  --mustard: #d9a21b;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12151c;
+    --surface: #1a1e27;
+    --surface-2: #232937;
+    --ink: #e7eaf0;
+    --ink-2: #9aa3b5;
+    --line: #2d3442;
+    --primary: #86a2e6;
+    --primary-ink: #0e1320;
+    --primary-soft: #22304f;
+    --attn: #e9b94c;
+    --attn-bg: #3a2e12;
+    --pass: #a3c672;
+    --pass-bg: #243019;
+    --fail: #ec917d;
+    --fail-bg: #3b201b;
+    --rail: #0d1119;
+    --rail-ink: #e2e7f0;
+    --rail-dim: #7c879d;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #12151c;
+  --surface: #1a1e27;
+  --surface-2: #232937;
+  --ink: #e7eaf0;
+  --ink-2: #9aa3b5;
+  --line: #2d3442;
+  --primary: #86a2e6;
+  --primary-ink: #0e1320;
+  --primary-soft: #22304f;
+  --attn: #e9b94c;
+  --attn-bg: #3a2e12;
+  --pass: #a3c672;
+  --pass-bg: #243019;
+  --fail: #ec917d;
+  --fail-bg: #3b201b;
+  --rail: #0d1119;
+  --rail-ink: #e2e7f0;
+  --rail-dim: #7c879d;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-line: var(--line);
+  --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
+  --color-pass: var(--pass);
+  --color-pass-bg: var(--pass-bg);
+  --color-fail: var(--fail);
+  --color-fail-bg: var(--fail-bg);
+  --color-attn: var(--attn);
+  --color-attn-bg: var(--attn-bg);
+  --font-display: var(--font-bricolage), system-ui, sans-serif;
+  --font-sans: var(--font-instrument), system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

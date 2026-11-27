@@ -1,0 +1,102 @@
+# Local development stack. Dev-only credentials below are not secrets and never used outside this compose file.
+name: storyforge
+
+services:
+  postgres:
+    image: postgres:16.6-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: storyforge
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/00-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d storyforge"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["6379:6379"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  temporal:
+    image: temporalio/temporal:1.5.1
+    # Named volumes are root-owned; the dev server writes its SQLite file there (local only).
+    user: "0:0"
+    command:
+      [
+        "server",
+        "start-dev",
+        "--ip",
+        "0.0.0.0",
+        "--db-filename",
+        "/data/temporal.db",
+        "--ui-port",
+        "8233",
+      ]
+    ports: ["7233:7233", "8233:8233"]
+    volumes: [temporaldata:/data]
+    healthcheck:
+      test: ["CMD", "temporal", "operator", "cluster", "health", "--address", "127.0.0.1:7233"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # S3-compatible object storage for local work (stands in for Cloudflare R2). MinIO images are no
+  # longer published publicly, so the local stack uses SeaweedFS's S3 gateway.
+  s3:
+    image: chrislusf/seaweedfs:3.97
+    command:
+      [
+        "server",
+        "-dir=/data",
+        "-ip=s3",
+        "-ip.bind=0.0.0.0",
+        "-s3",
+        "-s3.port=9000",
+        "-s3.config=/etc/seaweedfs/s3.json",
+        "-master.volumeSizeLimitMB=64",
+        "-volume.max=16",
+      ]
+    ports: ["9000:9000"]
+    volumes:
+      - s3data:/data
+      - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- http://127.0.0.1:9333/cluster/healthz >/dev/null 2>&1 && wget -qO /dev/null --server-response http://127.0.0.1:9000/ 2>&1 | grep -q 'HTTP/'",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  s3-init:
+    image: chrislusf/seaweedfs:3.97
+    depends_on:
+      s3:
+        condition: service_healthy
+    entrypoint:
+      [
+        "/bin/sh",
+        "-c",
+        "printf 's3.bucket.create -name storyforge-dev\\ns3.bucket.create -name storyforge-test\\n' | weed shell -master=s3:9333 && echo buckets ready",
+      ]
+    restart: "no"
+
+volumes:
+  pgdata:
+  redisdata:
+  temporaldata:
+  s3data:

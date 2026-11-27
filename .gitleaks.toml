@@ -1,0 +1,14 @@
+# Extends the default rules. Local Docker credentials (localhost only) and doc placeholders are not secrets.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Local development stack and documentation placeholders"
+regexes = [
+  '''postgresql://[a-z_]+:[a-z_]+@localhost''',
+  '''storyforge-dev-secret''',
+  '''sk-\.\.\.''',
+]
+paths = [
+  '''docs/03-accounts-env-setup\.md''',
+]

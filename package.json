@@ -1,0 +1,71 @@
+{
+  "name": "storyforge",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@9.15.4",
+  "engines": {
+    "node": ">=22.12.0 <23"
+  },
+  "scripts": {
+    "dev": "pnpm infra:up && pnpm db:migrate && turbo run dev --filter=@storyforge/api --filter=@storyforge/worker --filter=@storyforge/web",
+    "infra:up": "docker compose -f infra/docker-compose.yml up -d --wait postgres redis temporal s3 && docker compose -f infra/docker-compose.yml run --rm s3-init",
+    "infra:down": "docker compose -f infra/docker-compose.yml down",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "turbo run typecheck && tsc -p tsconfig.json",
+    "format": "prettier --write .",
+    "db:generate": "pnpm --filter @storyforge/db run generate",
+    "db:migrate": "pnpm --filter @storyforge/db run migrate",
+    "db:seed": "pnpm --filter @storyforge/db run seed",
+    "smoke": "tsx scripts/smoke.ts",
+    "spike:model": "tsx scripts/spike/model-capabilities.ts",
+    "eval": "tsx scripts/eval.ts",
+    "prepare": "husky",
+    "format:check": "prettier --check .",
+    "db:app-role": "pnpm --filter @storyforge/db run app-role"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "19.8.1",
+    "@commitlint/config-conventional": "19.8.1",
+    "@eslint/js": "9.39.5",
+    "@storyforge/db": "workspace:*",
+    "@storyforge/gateway": "workspace:*",
+    "@storyforge/server-kit": "workspace:*",
+    "@storyforge/shared": "workspace:*",
+    "@storyforge/workflows": "workspace:*",
+    "@temporalio/client": "1.27.0",
+    "@types/node": "22.20.7",
+    "drizzle-orm": "0.45.4",
+    "eslint": "9.39.5",
+    "globals": "16.5.0",
+    "husky": "9.1.7",
+    "lint-staged": "16.4.0",
+    "prettier": "3.10.1",
+    "tsx": "4.23.15",
+    "turbo": "2.11.13",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0",
+    "uuidv7": "1.2.1",
+    "zod": "4.6.7"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs,cjs}": [
+      "eslint --max-warnings=0 --no-warn-ignored --fix",
+      "prettier --write"
+    ],
+    "*.{json,md,yml,yaml,css}": [
+      "prettier --write"
+    ]
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@swc/core",
+      "@temporalio/core-bridge",
+      "esbuild",
+      "msw",
+      "protobufjs",
+      "sharp"
+    ]
+  }
+}

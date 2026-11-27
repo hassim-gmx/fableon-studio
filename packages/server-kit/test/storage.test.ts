@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { contentKey, MAX_PRESIGN_SECONDS, ObjectStore } from "../src/storage";
+
+const sha = "a".repeat(64);
+
+describe("content keys", () => {
+  it("builds tenant-scoped, content-addressed keys", () => {
+    expect(contentKey("0190f0a0-0000-7000-8000-000000000001", "images", sha, "png")).toBe(
+      `tenants/0190f0a0-0000-7000-8000-000000000001/images/${sha}.png`,
+    );
+  });
+
+  it("rejects path tricks", () => {
+    expect(() => contentKey("../other", "images", sha, "png")).toThrow();
+    expect(() => contentKey("t", "images", "not-a-hash", "png")).toThrow();
+  });
+});
+
+// Integration: the local S3-compatible store from infra/docker-compose.yml (or CI's).
+const store = new ObjectStore({
+  endpoint: process.env.TEST_S3_ENDPOINT ?? "http://localhost:9000",
+  bucket: process.env.TEST_S3_BUCKET ?? "storyforge-test",
+  accessKeyId: process.env.TEST_S3_ACCESS_KEY_ID ?? "storyforge",
+  secretAccessKey: process.env.TEST_S3_SECRET_ACCESS_KEY ?? "storyforge-dev-secret",
+});
+
+describe("object store", () => {
+  it("puts, reads, checks and deletes an object", async () => {
+    const key = `test/${Date.now()}.txt`;
+    await store.put(key, "hello", "text/plain");
+    expect((await store.get(key))?.toString()).toBe("hello");
+    expect(await store.exists(key)).toBe(true);
+    await store.delete(key);
+    expect(await store.exists(key)).toBe(false);
+    expect(await store.get(key)).toBeNull();
+  });
+
+  it("presigns short-lived URLs only", async () => {
+    const key = `test/${Date.now()}-p.txt`;
+    await store.put(key, "signed", "text/plain");
+    const url = await store.presignGet(key, 24 * 3600);
+    expect(new URL(url).searchParams.get("X-Amz-Expires")).toBe(String(MAX_PRESIGN_SECONDS));
+    expect(await (await fetch(url)).text()).toBe("signed");
+    await store.delete(key);
+  });
+});

@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/coverage
+.git
+.env
+**/.env*
+!**/.env.example
+docs
+infra/.data
+spike-output
+*.log
+.DS_Store

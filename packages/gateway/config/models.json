@@ -1,0 +1,29 @@
+{
+  "$comment": "Prices and limits for every model the gateway may call. confirmed=false means placeholder rates from docs/01-plan-architecture.md section 7; the model spike (docs/adr/0001-model-capabilities.md) replaces them with measured values.",
+  "version": "2026-11-27-placeholder",
+  "confirmed": false,
+  "batchDiscount": 0.5,
+  "models": {
+    "gpt-6.2-sol": {
+      "kind": "text",
+      "inputPer1M": 1.25,
+      "cachedInputPer1M": 0.125,
+      "outputPer1M": 10,
+      "limits": { "requestsPerMinute": 500, "tenantSharePct": 60 }
+    },
+    "gpt-image-2.6-sunburst": {
+      "kind": "image",
+      "textInputPer1M": 5,
+      "imageInputPer1M": 8,
+      "outputPer1M": 32,
+      "perImageEstimate": { "low": 0.02, "medium": 0.07, "high": 0.25 },
+      "limits": { "requestsPerMinute": 50, "tenantSharePct": 60 }
+    }
+  },
+  "gpu": {
+    "modal-scorer": {
+      "perSecond": 0.000306,
+      "limits": { "requestsPerMinute": 120, "tenantSharePct": 60 }
+    }
+  }
+}
