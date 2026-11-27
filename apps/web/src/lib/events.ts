@@ -61,6 +61,7 @@ export function useProjectEvents(projectId: string): { online: string[] } {
               } else {
                 void qc.invalidateQueries({ queryKey: qk.project(projectId) });
                 void qc.invalidateQueries({ queryKey: ["plan", projectId] });
+                void qc.invalidateQueries({ queryKey: ["library", projectId] });
                 void qc.invalidateQueries({ queryKey: ["projects"] });
               }
             }

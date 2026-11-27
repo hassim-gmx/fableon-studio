@@ -14,6 +14,7 @@
     "@storyforge/bible": "workspace:*",
     "@storyforge/db": "workspace:*",
     "@storyforge/gateway": "workspace:*",
+    "@storyforge/review": "workspace:*",
     "@storyforge/server-kit": "workspace:*",
     "@storyforge/shared": "workspace:*",
     "@storyforge/workflows": "workspace:*",

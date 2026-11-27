@@ -216,3 +216,107 @@ export function useUploadPlanner(projectId: string) {
     },
   });
 }
+
+// --- Library ----------------------------------------------------------------------------------
+
+export interface LibraryVersion {
+  id: string;
+  version: number;
+  quality: string | null;
+  source: string;
+  url: string | null;
+  costUsd: number;
+  review: {
+    verdict: string;
+    score: number;
+    note: string;
+    attributes: { name: string; verdict: string; note: string }[];
+  } | null;
+}
+export interface LibraryAsset {
+  id: string;
+  kind: string;
+  slug: string;
+  name: string;
+  status: string;
+  note: string | null;
+  currentVersionId: string | null;
+  lockedVersionId: string | null;
+  versions: LibraryVersion[];
+}
+export interface LibraryView {
+  started: boolean;
+  planApproved: boolean;
+  canEdit: boolean;
+  estimate: { images: number; finals: number; usd: number };
+  spentUsd: number;
+  assets: LibraryAsset[];
+}
+
+export const libraryKey = (id: string) => ["library", id] as const;
+
+export function useLibrary(id: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: libraryKey(id),
+    queryFn: () => api<LibraryView>(`/v1/projects/${id}/library`),
+    // Signed image URLs expire after 10 minutes; refresh well before.
+    refetchInterval: 5 * 60_000,
+  });
+}
+
+function useLibraryMutation<V>(
+  id: string,
+  fn: (api: ReturnType<typeof useApi>, v: V) => Promise<unknown>,
+) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: V) => fn(api, v),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: libraryKey(id) });
+      void qc.invalidateQueries({ queryKey: qk.project(id) });
+    },
+  });
+}
+
+export const useStartLibrary = (id: string) =>
+  useLibraryMutation<null>(id, (api) =>
+    api(`/v1/projects/${id}/library/start`, { method: "POST", body: {} }),
+  );
+
+export const useDecideAsset = (id: string) =>
+  useLibraryMutation<{
+    assetId: string;
+    decision: "approve" | "reject";
+    versionId?: string | undefined;
+    comment?: string | undefined;
+  }>(id, (api, v) =>
+    api(`/v1/projects/${id}/assets/${v.assetId}/decision`, {
+      method: "POST",
+      body: {
+        decision: v.decision,
+        ...(v.versionId ? { versionId: v.versionId } : {}),
+        ...(v.comment ? { comment: v.comment } : {}),
+      },
+    }),
+  );
+
+export const useApproveCategory = (id: string) =>
+  useLibraryMutation<string>(id, (api, kind) =>
+    api(`/v1/projects/${id}/library/approve-category`, { method: "POST", body: { kind } }),
+  );
+
+export const useUploadReference = (id: string) =>
+  useLibraryMutation<{ assetId: string; file: File }>(id, async (api, v) => {
+    const contentType = v.file.type === "image/png" ? "image/png" : "image/jpeg";
+    const up = await api<PlannerUpload>(`/v1/projects/${id}/assets/${v.assetId}/upload`, {
+      method: "POST",
+      body: { fileName: v.file.name, bytes: v.file.size, contentType },
+    });
+    await putWithProgress(up, v.file, () => undefined);
+    return api(`/v1/projects/${id}/assets/${v.assetId}/upload/confirm`, {
+      method: "POST",
+      body: { key: up.key },
+    });
+  });

@@ -31,6 +31,13 @@ import {
   listProjects,
   updateProject,
 } from "./services/projects";
+import {
+  approveCategory,
+  decideAsset,
+  getLibrary,
+  registerUploadedReference,
+  startLibrary,
+} from "./services/library";
 import { approvePlan, editBibleFile, getPlan, startIntake } from "./services/plan";
 import { confirmPlannerUpload, issuePlannerUpload } from "./services/uploads";
 import { SseHub } from "./sse";
@@ -433,6 +440,122 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         planVersion: plan.version,
       });
       return { status: 202, body: { status: "reading" } };
+    });
+    return reply.status(result.status).send(result.body);
+  });
+
+  // --- Library ----------------------------------------------------------------------------------
+  const assetParams = z.object({ projectId: z.uuid(), assetId: z.uuid() });
+
+  app.get("/v1/projects/:projectId/library", async (req) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    return getLibrary(deps.db, deps.store, principal, projectId);
+  });
+
+  app.post("/v1/projects/:projectId/library/start", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    const result = await idempotent(req, principal, "library.start", async () => {
+      await startLibrary(
+        deps.db,
+        await deps.temporal(),
+        principal,
+        projectId,
+        deps.queuePrefix,
+        deps.maxAttempts ?? 2,
+      );
+      return { status: 202, body: { status: "drawing" } };
+    });
+    return reply.status(result.status).send(result.body);
+  });
+
+  app.post("/v1/projects/:projectId/assets/:assetId/decision", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId, assetId } = assetParams.parse(req.params);
+    const body = z
+      .discriminatedUnion("decision", [
+        z.object({ decision: z.literal("approve"), versionId: z.uuid().optional() }),
+        z.object({
+          decision: z.literal("reject"),
+          versionId: z.uuid().optional(),
+          comment: z.string().trim().min(3, "Say what to change in a few words").max(400),
+        }),
+      ])
+      .parse(req.body);
+    const result = await idempotent(req, principal, "asset.decide", async () => {
+      await decideAsset(deps.db, await deps.temporal(), principal, projectId, assetId, body);
+      return {
+        status: 202,
+        body: { status: body.decision === "approve" ? "locking" : "redrawing" },
+      };
+    });
+    return reply.status(result.status).send(result.body);
+  });
+
+  app.post("/v1/projects/:projectId/library/approve-category", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    const { kind } = z
+      .object({
+        kind: z.enum([
+          "style",
+          "character",
+          "extra",
+          "expression_sheet",
+          "location",
+          "environment",
+          "prop",
+        ]),
+      })
+      .parse(req.body);
+    const result = await idempotent(req, principal, "library.approve_category", async () => ({
+      status: 202,
+      body: await approveCategory(deps.db, await deps.temporal(), principal, projectId, kind),
+    }));
+    return reply.status(result.status).send(result.body);
+  });
+
+  app.post("/v1/projects/:projectId/assets/:assetId/upload", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId, assetId } = assetParams.parse(req.params);
+    const file = z
+      .object({
+        fileName: z.string().min(1).max(200),
+        bytes: z
+          .number()
+          .int()
+          .positive()
+          .max(15 * 1024 * 1024),
+        contentType: z.enum(["image/png", "image/jpeg"]),
+      })
+      .parse(req.body);
+    const access = await withTenant(deps.db, principal.tenantId, (tx) =>
+      getAccess(tx, principal, projectId),
+    );
+    if (!access.canEdit) throw new HttpError(403, "Only owners and editors can upload references.");
+    const key = `tenants/${principal.tenantId}/uploads/${assetId}/${uuidv7()}.${file.contentType === "image/png" ? "png" : "jpg"}`;
+    const url = await deps.store.presignPut(key, file.contentType, 900);
+    return reply
+      .status(201)
+      .send({ key, url, method: "PUT", headers: { "Content-Type": file.contentType } });
+  });
+
+  app.post("/v1/projects/:projectId/assets/:assetId/upload/confirm", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId, assetId } = assetParams.parse(req.params);
+    const { key } = z.object({ key: z.string().min(1).max(300) }).parse(req.body);
+    const result = await idempotent(req, principal, "asset.upload", async () => {
+      await registerUploadedReference(
+        deps.db,
+        deps.store,
+        await deps.temporal(),
+        principal,
+        projectId,
+        assetId,
+        key,
+      );
+      return { status: 202, body: { status: "reviewing" } };
     });
     return reply.status(result.status).send(result.body);
   });

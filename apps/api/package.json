@@ -18,6 +18,7 @@
     "@sentry/node": "11.19.0",
     "@storyforge/bible": "workspace:*",
     "@storyforge/db": "workspace:*",
+    "@storyforge/review": "workspace:*",
     "@storyforge/server-kit": "workspace:*",
     "@storyforge/shared": "workspace:*",
     "@storyforge/workflows": "workspace:*",

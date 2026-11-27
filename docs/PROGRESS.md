@@ -6,6 +6,7 @@
 | 2026-11-27 | Phase 0 foundations | Done, 1 fix waiting on you | Monorepo, env validation, schema for all tables + RLS, gateway, Temporal, SSE, CI, smoke. 113 tests pass. SMOKE row logged on Neon ($0.0265). Spike done (ADR-0001). Hosted DATABASE_URL still uses the owner role. |
 | 2026-11-27 | Phase 1 organisation, projects, shell | Built, waiting on keys to try in the browser and deploy | Clerk sign-in, just-in-time org/member provisioning + webhooks, project create with presigned PDF upload, home (tabs, search, waiting on you, activity), project shell (9-step rail, presence, theme). 130 tests pass. On feature/phase-1-shell. |
 | 2026-11-27 | Phase 2 intake and Production Bible | Done | PDF text, model extraction, header check, extras, Bible (31 files, versioned), intake workflow with approve signal, Import and Plan screens. Sample: 3/17/13/73 s, villagers, 14 expressions, 19 keyframes. Intake cost $0.08. On feature/phase-2-intake. |
+| 2026-11-28 | Phase 3 library | Done | Library and per-asset workflows (style first, then characters, extras, locations, props; faces after their character, environments after their location), AI review per attribute, auto-fix (2 attempts), approve / request a change / use my own image, lock at final quality, caption write-back to the Bible. Sample: 34 references, estimate $3.39. On feature/phase-3-library. |
 
 ## Phase 0 acceptance
 

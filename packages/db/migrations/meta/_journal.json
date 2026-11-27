@@ -15,6 +15,13 @@
       "when": 1795781553609,
       "tag": "0001_rls_roles_partitions",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795803787464,
+      "tag": "0002_asset_status_note",
+      "breakpoints": true
     }
   ]
 }

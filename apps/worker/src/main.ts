@@ -9,6 +9,7 @@ import { sql } from "drizzle-orm";
 import { existsSync } from "node:fs";
 import { createActivities } from "./activities";
 import { createIntakeActivities } from "./intake-activities";
+import { createLibraryActivities } from "./library-activities";
 
 loadRootEnv();
 const env: WorkerEnv = parseEnv("worker", workerEnvSchema, process.env);
@@ -43,6 +44,13 @@ const workflowSource = existsSync(bundlePath)
 const activities = {
   ...createActivities({ gateway, redis }),
   ...createIntakeActivities({ db: db.db, redis, store, gateway }),
+  ...createLibraryActivities({
+    db: db.db,
+    redis,
+    gateway,
+    passScore: env.REVIEW_PASS_SCORE,
+    lockQuality: "high",
+  }),
 };
 const concurrency: Record<string, number> = {
   text: 32,

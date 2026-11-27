@@ -16,6 +16,7 @@ Budget: $50 (hard stop at $45).
 | 27 Nov | Phase 2: end-to-end intake test (local) | 2 | 5,631 | 6,936 | 0 | 0.0701 |
 | 27 Nov | Cache hits (smoke on Railway, Phase 2 rerun) | 3 | 0 | 0 | 0 | 0.0000 |
 | 27 Nov | Your planner upload in the browser (Railway): plan parse + Bible | 2 | 5,631 | 6,930 | 0 | 0.0700 |
-| | **Total** | **20** | **29,325** | **25,165** | **6** | **0.4444** |
+| 28 Nov | Phase 3: live check of the library up to the style frame (3 drafts + 3 reviews, local) | 6 | 2,157 | 2,222 | 3 | 0.0609 |
+| | **Total** | **26** | **31,482** | **27,387** | **9** | **0.5053** |
 
-Remaining: about $49.56 of $50.
+Remaining: about $49.49 of $50.

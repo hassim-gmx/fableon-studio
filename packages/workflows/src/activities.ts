@@ -46,6 +46,62 @@ export interface IntakeActivities {
   intakeApprove(input: IntakeRef & { memberId: string }): Promise<void>;
 }
 
+export interface LibraryRef {
+  tenantId: string;
+  projectId: string;
+}
+
+export interface PreparedAsset {
+  assetId: string;
+  slug: string;
+  kind: string;
+  dependsOn: string[];
+  candidates: number;
+  lock: boolean;
+  /** Already approved and locked (a re-run of the library skips it). */
+  locked: boolean;
+}
+
+export interface CandidateResult {
+  versionId: string;
+  pass: boolean;
+  score: number;
+  fixDelta: string | null;
+}
+
+export interface LibraryActivities {
+  /** Create asset rows from the Bible (idempotent) and return the library plan. */
+  libraryPrepare(input: LibraryRef): Promise<PreparedAsset[]>;
+  /** Draw candidates at low quality. With baseVersionId it edits that image instead (a fix). */
+  assetGenerate(
+    input: LibraryRef & {
+      assetId: string;
+      attempt: number;
+      candidates: number;
+      fixDelta: string | null;
+      baseVersionId: string | null;
+    },
+  ): Promise<string[]>;
+  /** Vision review against the Bible; stores the review and returns the pass decision. */
+  assetReview(
+    input: LibraryRef & { assetId: string; versionId: string; attempt: number },
+  ): Promise<CandidateResult>;
+  assetStatus(
+    input: LibraryRef & {
+      assetId: string;
+      status: "generating" | "in_review" | "awaiting_approval" | "needs_human" | "approved";
+      currentVersionId: string | null;
+      note: string | null;
+    },
+  ): Promise<void>;
+  /** Latest uploaded reference not yet reviewed, if the creator uploaded one before drawing started. */
+  assetUploadedVersion(input: LibraryRef & { assetId: string }): Promise<string | null>;
+  /** On approval: re-render at final quality, record the approval, caption it back into the Bible. */
+  assetLock(
+    input: LibraryRef & { assetId: string; versionId: string; memberId: string; lock: boolean },
+  ): Promise<void>;
+}
+
 /** Error types an activity throws that must never be retried by Temporal. */
 export const NON_RETRYABLE = [
   "BudgetExceededError",

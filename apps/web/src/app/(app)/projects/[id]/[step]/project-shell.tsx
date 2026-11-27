@@ -10,6 +10,7 @@ import { useProjectEvents } from "../../../../../lib/events";
 import { usd } from "../../../../../lib/format";
 import { useProject } from "../../../../../lib/queries";
 import { ImportStep } from "./steps/import-step";
+import { LibraryStep } from "./steps/library-step";
 import { PlanStep } from "./steps/plan-step";
 
 /** Project shell: rail with the 9 pipeline steps, top bar, and the current step's view. */
@@ -129,6 +130,8 @@ export function ProjectShell({ id, step }: { id: string; step: ProjectStep }) {
             <ImportStep p={p} />
           ) : step === "plan" ? (
             <PlanStep p={p} />
+          ) : step === "library" ? (
+            <LibraryStep p={p} />
           ) : (
             <LockedStep label={current?.label ?? ""} meta={current?.meta ?? ""} />
           )}

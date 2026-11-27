@@ -204,6 +204,8 @@ export const asset = pgTable(
     status: itemStatusEnum("status").notNull().default("queued"),
     currentVersionId: uuid("current_version_id"),
     lockedVersionId: uuid("locked_version_id"),
+    /** Why the asset needs a person (failed checks, generation error), shown on its card. */
+    statusNote: text("status_note"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

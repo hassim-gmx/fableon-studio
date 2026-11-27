@@ -107,6 +107,9 @@ importers:
       '@storyforge/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@storyforge/review':
+        specifier: workspace:*
+        version: link:../../packages/review
       '@storyforge/server-kit':
         specifier: workspace:*
         version: link:../../packages/server-kit
@@ -226,6 +229,9 @@ importers:
       '@storyforge/gateway':
         specifier: workspace:*
         version: link:../../packages/gateway
+      '@storyforge/review':
+        specifier: workspace:*
+        version: link:../../packages/review
       '@storyforge/server-kit':
         specifier: workspace:*
         version: link:../../packages/server-kit
@@ -368,6 +374,22 @@ importers:
       msw:
         specifier: 2.15.0
         version: 2.15.0(@types/node@22.20.7)(typescript@5.9.3)
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: 3.2.7
+        version: 3.2.7(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(msw@2.15.0(@types/node@22.20.7)(typescript@5.9.3))(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
+
+  packages/review:
+    dependencies:
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: 22.20.7
+        version: 22.20.7
       typescript:
         specifier: 5.9.3
         version: 5.9.3

@@ -9,3 +9,7 @@ export type { IntakeWorkflowInput, ApprovePlanSignal } from "./workflows/intake"
 
 /** Workflow IDs: one intake per project; a new planner version replaces the running one. */
 export const intakeWorkflowId = (projectId: string): string => `intake-${projectId}`;
+export type { AssetDecision, LibraryWorkflowInput } from "./workflows/library";
+/** Library workflow per project and one workflow per asset. */
+export const libraryWorkflowId = (projectId: string): string => `library-${projectId}`;
+export const assetWorkflowIdFor = (assetId: string): string => `asset-${assetId}`;
