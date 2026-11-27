@@ -37,3 +37,4 @@ spike-output/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+.next-verify/
