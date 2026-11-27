@@ -132,6 +132,22 @@ export function createLibraryActivities(deps: LibraryDeps): LibraryActivities {
           .select()
           .from(tables.asset)
           .where(eq(tables.asset.projectId, ref.projectId));
+        // The current version's own review decides whether a resumed asset passed. Any asset with
+        // a reviewed image is resumed as is, including one whose run stopped mid-approval: its
+        // image is kept and the creator approves again, so nothing is redrawn or paid twice.
+        const currentIds = rows
+          .map((r) => r.currentVersionId)
+          .filter((x): x is string => x !== null);
+        const versions = currentIds.length
+          ? await tx
+              .select({
+                id: tables.assetVersion.id,
+                status: tables.assetVersion.status,
+                reviewId: tables.assetVersion.reviewId,
+              })
+              .from(tables.assetVersion)
+              .where(inArray(tables.assetVersion.id, currentIds))
+          : [];
         return specs.flatMap((s) => {
           const row = rows.find((r) => r.slug === s.slug && r.kind === s.kind);
           return row
@@ -144,14 +160,12 @@ export function createLibraryActivities(deps: LibraryDeps): LibraryActivities {
                   candidates: s.candidates,
                   lock: s.lock,
                   locked: row.lockedVersionId !== null,
-                  resume:
-                    (row.status === "awaiting_approval" || row.status === "needs_human") &&
-                    row.currentVersionId
-                      ? {
-                          versionId: row.currentVersionId,
-                          pass: row.status === "awaiting_approval",
-                        }
-                      : null,
+                  resume: (() => {
+                    if (row.lockedVersionId !== null || !row.currentVersionId) return null;
+                    const v = versions.find((x) => x.id === row.currentVersionId);
+                    if (!v?.reviewId) return null;
+                    return { versionId: v.id, pass: v.status === "awaiting_approval" };
+                  })(),
                 },
               ]
             : [];
