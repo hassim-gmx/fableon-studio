@@ -261,8 +261,12 @@ export function useLibrary(id: string) {
   return useQuery({
     queryKey: libraryKey(id),
     queryFn: () => api<LibraryView>(`/v1/projects/${id}/library`),
-    // Signed image URLs expire after 10 minutes; refresh well before.
-    refetchInterval: 5 * 60_000,
+    // Live events refresh this instantly; while anything is being drawn, also poll every few
+    // seconds as a safety net. Signed image URLs expire after 10 minutes, so refresh well before.
+    refetchInterval: (q) =>
+      q.state.data?.assets.some((a) => a.status === "generating" || a.status === "in_review")
+        ? 5000
+        : 5 * 60_000,
   });
 }
 

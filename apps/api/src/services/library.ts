@@ -1,7 +1,7 @@
 import { libraryImageCount, libraryPlan } from "@storyforge/bible";
 import { type Database, readBible, tables, withTenant } from "@storyforge/db";
 import { Pricing } from "@storyforge/gateway/pricing";
-import type { ObjectStore } from "@storyforge/server-kit";
+import { type ObjectStore, publishProjectEvent, type Redis } from "@storyforge/server-kit";
 import { assetWorkflowIdFor, libraryWorkflowId, taskQueue } from "@storyforge/workflows";
 import type { Client as TemporalClient } from "@temporalio/client";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
@@ -199,6 +199,7 @@ export async function startLibrary(
 
 export async function decideAsset(
   db: Database,
+  redis: Redis,
   temporal: TemporalClient,
   principal: Principal,
   projectId: string,
@@ -238,11 +239,53 @@ export async function decideAsset(
   await temporal.workflow
     .getHandle(assetWorkflowIdFor(assetId))
     .signal("decide", { ...d, memberId: principal.memberId });
+  await markWorking(
+    db,
+    redis,
+    principal,
+    projectId,
+    [assetId],
+    d.decision === "approve" ? APPROVING : REDRAWING,
+  );
+}
+
+const APPROVING = "Approved. Drawing the final version…";
+const REDRAWING = "Redrawing with your change…";
+
+/**
+ * Show the decision straight away: the workflow takes a little while (final re-render, caption),
+ * and the screen must never look as if nothing happened.
+ */
+async function markWorking(
+  db: Database,
+  redis: Redis,
+  principal: Principal,
+  projectId: string,
+  assetIds: string[],
+  note: string,
+): Promise<void> {
+  if (assetIds.length === 0) return;
+  await withTenant(db, principal.tenantId, (tx) =>
+    tx
+      .update(tables.asset)
+      .set({ status: "generating", statusNote: note })
+      .where(and(eq(tables.asset.projectId, projectId), inArray(tables.asset.id, assetIds))),
+  );
+  for (const assetId of assetIds) {
+    await publishProjectEvent(redis, {
+      type: "asset.updated",
+      projectId,
+      at: new Date().toISOString(),
+      assetId,
+      status: "generating",
+    });
+  }
 }
 
 /** Approve every reference of one category that is waiting and passed review. */
 export async function approveCategory(
   db: Database,
+  redis: Redis,
   temporal: TemporalClient,
   principal: Principal,
   projectId: string,
@@ -269,6 +312,7 @@ export async function approveCategory(
       .getHandle(assetWorkflowIdFor(id))
       .signal("decide", { decision: "approve", memberId: principal.memberId });
   }
+  await markWorking(db, redis, principal, projectId, ids, APPROVING);
   return { approved: ids.length };
 }
 

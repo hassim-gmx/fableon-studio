@@ -94,7 +94,16 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(cors, {
     origin: deps.corsOrigins,
     credentials: true,
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"],
+    allowedHeaders: [
+      "authorization",
+      "content-type",
+      "idempotency-key",
+      "last-event-id",
+      "x-request-id",
+    ],
     exposedHeaders: ["x-request-id"],
+    maxAge: 600,
   });
   await app.register(rateLimit, {
     global: true,
@@ -492,7 +501,15 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       ])
       .parse(req.body);
     const result = await idempotent(req, principal, "asset.decide", async () => {
-      await decideAsset(deps.db, await deps.temporal(), principal, projectId, assetId, body);
+      await decideAsset(
+        deps.db,
+        deps.redis,
+        await deps.temporal(),
+        principal,
+        projectId,
+        assetId,
+        body,
+      );
       return {
         status: 202,
         body: { status: body.decision === "approve" ? "locking" : "redrawing" },
@@ -519,7 +536,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       .parse(req.body);
     const result = await idempotent(req, principal, "library.approve_category", async () => ({
       status: 202,
-      body: await approveCategory(deps.db, await deps.temporal(), principal, projectId, kind),
+      body: await approveCategory(
+        deps.db,
+        deps.redis,
+        await deps.temporal(),
+        principal,
+        projectId,
+        kind,
+      ),
     }));
     return reply.status(result.status).send(result.body);
   });
