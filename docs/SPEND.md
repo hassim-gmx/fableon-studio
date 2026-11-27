@@ -15,6 +15,7 @@ Budget: $50 (hard stop at $45).
 | 27 Nov | Phase 2: record sample-planner fixtures (local) | 2 | 5,631 | 7,388 | 0 | 0.0809 |
 | 27 Nov | Phase 2: end-to-end intake test (local) | 2 | 5,631 | 6,936 | 0 | 0.0701 |
 | 27 Nov | Cache hits (smoke on Railway, Phase 2 rerun) | 3 | 0 | 0 | 0 | 0.0000 |
-| | **Total** | **18** | **23,694** | **18,235** | **6** | **0.3744** |
+| 27 Nov | Your planner upload in the browser (Railway): plan parse + Bible | 2 | 5,631 | 6,930 | 0 | 0.0700 |
+| | **Total** | **20** | **29,325** | **25,165** | **6** | **0.4444** |
 
-Remaining: about $49.63 of $50.
+Remaining: about $49.56 of $50.
