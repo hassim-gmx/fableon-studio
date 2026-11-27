@@ -8,6 +8,7 @@ regexes = [
   '''postgresql://[a-z_]+:[a-z_]+@localhost''',
   '''storyforge-dev-secret''',
   '''sk-\.\.\.''',
+  '''pk_test_Y2xlcmsuZXhhbXBsZS5jb20k''',
 ]
 paths = [
   '''docs/03-accounts-env-setup\.md''',

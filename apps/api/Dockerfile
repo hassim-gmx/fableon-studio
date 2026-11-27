@@ -10,7 +10,8 @@ COPY . .
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 RUN pnpm --filter @storyforge/api build \
  && pnpm --filter @storyforge/api deploy --prod /out \
- && cp -r apps/api/dist /out/dist
+ && cp -r apps/api/dist /out/dist \
+ && cp -r packages/db/migrations /out/migrations
 
 FROM node:22.14.0-bookworm-slim AS runtime
 ENV NODE_ENV=production

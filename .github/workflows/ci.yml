@@ -45,6 +45,8 @@ jobs:
     env:
       PGPASSWORD: postgres
       NEXT_PUBLIC_API_URL: http://localhost:4000
+      # Placeholder in the format Clerk expects, so the web app builds without real keys.
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_Y2xlcmsuZXhhbXBsZS5jb20k
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -92,7 +94,7 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
       - name: Scan for vulnerabilities
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.35.0
         with:
           image-ref: storyforge-${{ matrix.app }}:${{ github.sha }}
           severity: CRITICAL,HIGH

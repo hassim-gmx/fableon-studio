@@ -1,10 +1,11 @@
 import * as Sentry from "@sentry/node";
 import { createDb } from "@storyforge/db";
-import { createRedis, loadRootEnv } from "@storyforge/server-kit";
+import { createRedis, loadRootEnv, ObjectStore } from "@storyforge/server-kit";
 import { apiEnvSchema, parseEnv } from "@storyforge/shared/env";
 import { Client, Connection } from "@temporalio/client";
 import { buildApp } from "./app";
 import { clerkAuthenticator, devAuthenticator } from "./auth";
+import { clerkLookup, Directory } from "./services/directory";
 
 loadRootEnv();
 const env = parseEnv("api", apiEnvSchema, process.env);
@@ -30,12 +31,23 @@ const getTemporal = (): Promise<Client> => {
   return temporal;
 };
 
+// Dev auth never calls Clerk; Clerk auth looks up new organisations and users on first sight.
+const directory = new Directory(
+  db.db,
+  env.AUTH_MODE === "clerk" && env.CLERK_SECRET_KEY ? clerkLookup(env.CLERK_SECRET_KEY) : null,
+);
+const store = new ObjectStore({
+  endpoint: env.R2_ENDPOINT,
+  bucket: env.R2_BUCKET,
+  accessKeyId: env.R2_ACCESS_KEY_ID,
+  secretAccessKey: env.R2_SECRET_ACCESS_KEY,
+});
 const auth =
   env.AUTH_MODE === "dev"
-    ? devAuthenticator()
+    ? devAuthenticator(directory)
     : clerkAuthenticator({
         secretKey: env.CLERK_SECRET_KEY ?? "",
-        db: db.db,
+        directory,
         authorizedParties: [env.WEB_APP_URL],
       });
 
@@ -45,6 +57,9 @@ const app = await buildApp({
   redisSub,
   temporal: getTemporal,
   auth,
+  directory,
+  store,
+  clerkWebhookSecret: env.CLERK_WEBHOOK_SIGNING_SECRET,
   queuePrefix: env.TEMPORAL_TASK_QUEUE_PREFIX,
   corsOrigins: [env.WEB_APP_URL],
   logLevel: env.LOG_LEVEL,

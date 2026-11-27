@@ -1,11 +1,12 @@
 import { createDb, type DbHandle, SEED } from "@storyforge/db";
-import { publishProjectEvent } from "@storyforge/server-kit";
+import { ObjectStore, publishProjectEvent } from "@storyforge/server-kit";
 import type { Client as TemporalClient } from "@temporalio/client";
 import type { FastifyInstance } from "fastify";
 import { Redis } from "ioredis";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app";
 import { devAuthenticator } from "../src/auth";
+import { Directory } from "../src/services/directory";
 import { APP_URL, REDIS_URL } from "./urls";
 
 let app: FastifyInstance;
@@ -39,7 +40,14 @@ beforeAll(async () => {
     redis,
     redisSub: new Redis(REDIS_URL),
     temporal: () => Promise.resolve(fakeTemporal),
-    auth: devAuthenticator(),
+    auth: devAuthenticator(new Directory(db.db, null)),
+    directory: new Directory(db.db, null),
+    store: new ObjectStore({
+      endpoint: "http://localhost:9000",
+      bucket: "storyforge-test",
+      accessKeyId: "storyforge",
+      secretAccessKey: "storyforge-dev-secret",
+    }),
     queuePrefix: "test",
     corsOrigins: ["http://localhost:3000"],
     logLevel: "silent",
@@ -158,7 +166,8 @@ async function readEvents(
           .filter((l) => /^(id|event|data):/.test(l))
           .map((l) => [l.slice(0, l.indexOf(":")), l.slice(l.indexOf(":") + 2)]),
       );
-      if (fields.data)
+      // Presence updates share the stream; these tests look at domain events only.
+      if (fields.data && fields.event !== "presence.updated")
         out.push({ id: fields.id ?? "", event: fields.event ?? "", data: JSON.parse(fields.data) });
     }
   }

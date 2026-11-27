@@ -1,18 +1,32 @@
-import { projectChannel, readProjectEventsSince, type Redis } from "@storyforge/server-kit";
+import {
+  projectChannel,
+  publishProjectEvent,
+  readProjectEventsSince,
+  type Redis,
+} from "@storyforge/server-kit";
 import type { FastifyBaseLogger } from "fastify";
 import type { ServerResponse } from "node:http";
+import { uuidv7 } from "uuidv7";
 
 /**
  * Per-instance SSE hub. One Redis subscriber per API instance, subscribed only to channels of
  * projects that have at least one open connection here (reference counted). Instances scale
  * horizontally; every instance receives only the projects its clients watch.
+ *
+ * Presence: each open connection keeps an entry in a Redis sorted set per project, refreshed by
+ * the heartbeat and expiring on its own if an instance dies. "Online" means at least one live
+ * connection, across every API instance.
  */
 const MAX_BUFFERED_BYTES = 1024 * 1024;
 const HEARTBEAT_MS = 15_000;
+const PRESENCE_TTL_MS = 45_000;
+const presenceKey = (projectId: string) => `sf:presence:${projectId}`;
 
 interface Client {
   res: ServerResponse;
   projectId: string;
+  memberId: string;
+  connId: string;
 }
 
 export class SseHub {
@@ -25,7 +39,7 @@ export class SseHub {
     private readonly log: FastifyBaseLogger,
   ) {
     sub.on("message", (channel: string, message: string) => this.onMessage(channel, message));
-    this.heartbeat = setInterval(() => this.ping(), HEARTBEAT_MS);
+    this.heartbeat = setInterval(() => void this.tick(), HEARTBEAT_MS);
     this.heartbeat.unref();
   }
 
@@ -35,10 +49,19 @@ export class SseHub {
     return n;
   }
 
+  /** Members with at least one live connection to the project, on any instance. */
+  async online(projectId: string): Promise<string[]> {
+    const now = Date.now();
+    await this.cmd.zremrangebyscore(presenceKey(projectId), "-inf", now);
+    const entries = await this.cmd.zrangebyscore(presenceKey(projectId), now, "+inf");
+    return [...new Set(entries.map((e) => e.split(":")[0] ?? ""))].filter(Boolean);
+  }
+
   /** Open a stream for a project. Replays events after lastEventId, then goes live. */
   async open(
     res: ServerResponse,
     projectId: string,
+    memberId: string,
     lastEventId: string | undefined,
   ): Promise<void> {
     res.writeHead(200, {
@@ -49,7 +72,7 @@ export class SseHub {
     });
     res.write("retry: 3000\n\n");
 
-    const client: Client = { res, projectId };
+    const client: Client = { res, projectId, memberId, connId: uuidv7() };
     let set = this.clients.get(projectId);
     if (!set) {
       set = new Set();
@@ -64,24 +87,49 @@ export class SseHub {
         this.write(client, e.id, e.event.type, JSON.stringify(e.event));
       }
     }
+    await this.cmd.zadd(
+      presenceKey(projectId),
+      Date.now() + PRESENCE_TTL_MS,
+      `${memberId}:${client.connId}`,
+    );
+    await this.announce(projectId);
   }
 
   async shutdown(): Promise<void> {
     clearInterval(this.heartbeat);
-    for (const set of this.clients.values()) for (const c of set) c.res.end();
+    for (const set of this.clients.values()) {
+      for (const c of set) {
+        await this.cmd.zrem(presenceKey(c.projectId), `${c.memberId}:${c.connId}`).catch(() => 0);
+        c.res.end();
+      }
+    }
     this.clients.clear();
     await this.sub.quit();
+  }
+
+  private async announce(projectId: string): Promise<void> {
+    const memberIds = await this.online(projectId);
+    await publishProjectEvent(this.cmd, {
+      type: "presence.updated",
+      projectId,
+      at: new Date().toISOString(),
+      memberIds,
+    });
   }
 
   private async close(client: Client): Promise<void> {
     const set = this.clients.get(client.projectId);
     if (!set) return;
     set.delete(client);
-    if (set.size === 0) {
-      this.clients.delete(client.projectId);
-      await this.sub
-        .unsubscribe(projectChannel(client.projectId))
-        .catch((err: unknown) => this.log.warn({ err }, "SSE unsubscribe failed"));
+    try {
+      await this.cmd.zrem(presenceKey(client.projectId), `${client.memberId}:${client.connId}`);
+      await this.announce(client.projectId);
+      if (set.size === 0) {
+        this.clients.delete(client.projectId);
+        await this.sub.unsubscribe(projectChannel(client.projectId));
+      }
+    } catch (err) {
+      this.log.warn({ err }, "SSE close cleanup failed");
     }
   }
 
@@ -108,7 +156,15 @@ export class SseHub {
     c.res.write(`id: ${id}\nevent: ${event}\ndata: ${data}\n\n`);
   }
 
-  private ping(): void {
-    for (const set of this.clients.values()) for (const c of set) c.res.write(": ping\n\n");
+  private async tick(): Promise<void> {
+    const expiry = Date.now() + PRESENCE_TTL_MS;
+    for (const set of this.clients.values()) {
+      for (const c of set) {
+        c.res.write(": ping\n\n");
+        await this.cmd
+          .zadd(presenceKey(c.projectId), expiry, `${c.memberId}:${c.connId}`)
+          .catch(() => 0);
+      }
+    }
   }
 }

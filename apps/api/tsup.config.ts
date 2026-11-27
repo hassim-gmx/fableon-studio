@@ -3,7 +3,7 @@ import { defineConfig } from "tsup";
 // Self-contained bundle: workspace packages and pure-JS dependencies are inlined. Packages with
 // native code, worker threads or runtime file loading stay external and ship in node_modules.
 export default defineConfig({
-  entry: ["src/main.ts"],
+  entry: ["src/main.ts", "src/migrate.ts"],
   format: ["esm"],
   platform: "node",
   target: "node22",

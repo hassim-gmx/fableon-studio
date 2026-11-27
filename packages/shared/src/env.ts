@@ -96,6 +96,8 @@ export const apiEnvSchema = z
     WEB_APP_URL: required(url),
     CLERK_SECRET_KEY: optional(str),
     AUTH_MODE: required(z.enum(["clerk", "dev"])).default("clerk"),
+    /** Signing secret for Clerk webhooks (whsec_...). */
+    CLERK_WEBHOOK_SIGNING_SECRET: optional(str),
   })
   .superRefine((env, ctx) => {
     coreRules(env, ctx);

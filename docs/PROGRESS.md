@@ -4,6 +4,7 @@
 | --- | --- | --- | --- |
 | 2026-11-27 | Phase 0 planning | Done | Plan approved; retries = 2 attempts total; Modal fallback = vision-only with badge (ADR-0003) |
 | 2026-11-27 | Phase 0 foundations | Done, 1 fix waiting on you | Monorepo, env validation, schema for all tables + RLS, gateway, Temporal, SSE, CI, smoke. 113 tests pass. SMOKE row logged on Neon ($0.0265). Spike done (ADR-0001). Hosted DATABASE_URL still uses the owner role. |
+| 2026-11-27 | Phase 1 organisation, projects, shell | Built, waiting on keys to try in the browser and deploy | Clerk sign-in, just-in-time org/member provisioning + webhooks, project create with presigned PDF upload, home (tabs, search, waiting on you, activity), project shell (9-step rail, presence, theme). 130 tests pass. On feature/phase-1-shell. |
 
 ## Phase 0 acceptance
 
@@ -18,6 +19,15 @@
 
 ## Open items
 - Model prices in `packages/gateway/config/models.json` are placeholders; costs use real token counts but unconfirmed per-token rates.
+
+## Phase 1 acceptance
+
+| Check | Result |
+| --- | --- |
+| Create a project with the sample PDF | Pass in API tests (sample planner uploaded to object storage, plan v1 recorded) |
+| Appears for another org member | Pass in API tests (Meera sees Kavin's project, read-only) |
+| Tenant isolation at the API | Pass: another org gets 404 on every project route |
+| Golden path in the browser | Waiting on NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY; Playwright e2e moved to Phase 9 |
 
 ## Hackathon shortcuts to fix later
 - `AUTH_MODE=dev` lets the local API trust `x-dev-*` headers. Env validation refuses it outside development and test. Fix: none needed in production; remove once Clerk is set up everywhere.

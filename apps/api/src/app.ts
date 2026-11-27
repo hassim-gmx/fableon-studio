@@ -2,15 +2,36 @@ import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import { createJobRepository, type Database, tables, withTenant } from "@storyforge/db";
-import { hashOf, type Redis } from "@storyforge/server-kit";
+import { hashOf, type ObjectStore, type Redis } from "@storyforge/server-kit";
+import {
+  activityDto,
+  confirmPlannerInput,
+  createProjectInput,
+  projectListQuery,
+  updateProjectInput,
+  type ActivityDto,
+  type MeDto,
+  type MemberDto,
+} from "@storyforge/shared";
 import { taskQueue } from "@storyforge/workflows";
 import type { Client as TemporalClient } from "@temporalio/client";
-import { eq, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import { uuidv7 } from "uuidv7";
 import { z } from "zod";
 import type { Authenticator, Principal } from "./auth";
 import { HttpError, registerErrorHandler } from "./errors";
+import { registerClerkWebhooks } from "./routes/webhooks";
+import { activityText } from "./services/audit";
+import type { Directory } from "./services/directory";
+import {
+  createProject,
+  getAccess,
+  getProject,
+  listProjects,
+  updateProject,
+} from "./services/projects";
+import { confirmPlannerUpload, issuePlannerUpload } from "./services/uploads";
 import { SseHub } from "./sse";
 
 export interface AppDeps {
@@ -20,6 +41,9 @@ export interface AppDeps {
   redisSub: Redis;
   temporal: () => Promise<TemporalClient>;
   auth: Authenticator;
+  directory: Directory;
+  store: ObjectStore;
+  clerkWebhookSecret?: string | undefined;
   queuePrefix: string;
   corsOrigins: string[];
   logLevel?: string;
@@ -85,15 +109,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   /** 404 unless the project exists in the caller's tenant (row-level security does the filtering). */
   async function requireProject(principal: Principal, projectId: string): Promise<void> {
-    const rows = await withTenant(deps.db, principal.tenantId, (tx) =>
-      tx
-        .select({ id: tables.project.id })
-        .from(tables.project)
-        .where(eq(tables.project.id, projectId))
-        .limit(1),
-    );
-    if (rows.length === 0)
-      throw new HttpError(404, "That project does not exist or you do not have access to it.");
+    await withTenant(deps.db, principal.tenantId, (tx) => getAccess(tx, principal, projectId));
   }
 
   /**
@@ -193,10 +209,176 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       await hub.open(
         reply.raw,
         projectId,
+        principal.memberId,
         typeof lastEventId === "string" ? lastEventId : undefined,
       );
     },
   );
+
+  // --- Organisation and members -----------------------------------------------------------------
+  const toMemberDto = (m: typeof tables.member.$inferSelect): MemberDto => ({
+    id: m.id,
+    displayName: m.displayName,
+    email: m.email,
+    title: m.title,
+    role: m.role,
+  });
+
+  app.get("/v1/me", async (req): Promise<MeDto> => {
+    const principal = await authenticate(req);
+    return withTenant(deps.db, principal.tenantId, async (tx) => {
+      const me = (
+        await tx
+          .select()
+          .from(tables.member)
+          .where(eq(tables.member.id, principal.memberId))
+          .limit(1)
+      )[0];
+      const org = (
+        await tx
+          .select()
+          .from(tables.organization)
+          .where(eq(tables.organization.id, principal.tenantId))
+          .limit(1)
+      )[0];
+      const count = await tx.select({ n: sql<string>`count(*)` }).from(tables.member);
+      if (!me) throw new HttpError(404, "Your membership could not be found.");
+      return {
+        member: toMemberDto(me),
+        organization: {
+          id: principal.tenantId,
+          name: org?.name ?? "Studio",
+          slug: org?.slug ?? "studio",
+          memberCount: Number(count[0]?.n ?? 0),
+        },
+      };
+    });
+  });
+
+  app.get("/v1/members", async (req): Promise<{ items: MemberDto[] }> => {
+    const principal = await authenticate(req);
+    const rows = await withTenant(deps.db, principal.tenantId, (tx) =>
+      tx.select().from(tables.member).orderBy(tables.member.displayName).limit(500),
+    );
+    return { items: rows.map(toMemberDto) };
+  });
+
+  app.get("/v1/activity", async (req): Promise<{ items: ActivityDto[] }> => {
+    const principal = await authenticate(req);
+    const { limit } = z
+      .object({ limit: z.coerce.number().int().min(1).max(50).default(15) })
+      .parse(req.query);
+    const rows = await withTenant(deps.db, principal.tenantId, (tx) =>
+      tx
+        .select({
+          e: tables.auditEvent,
+          actor: { id: tables.member.id, displayName: tables.member.displayName },
+        })
+        .from(tables.auditEvent)
+        .leftJoin(tables.member, eq(tables.member.id, tables.auditEvent.actorMemberId))
+        .orderBy(desc(tables.auditEvent.createdAt))
+        .limit(limit),
+    );
+    return {
+      items: rows.map(({ e, actor }) => {
+        const d = (e.detail ?? {}) as { projectId?: string | null; projectName?: string | null };
+        return activityDto.parse({
+          id: e.id,
+          actor: actor?.id ? { id: actor.id, displayName: actor.displayName } : null,
+          action: e.action,
+          text: activityText(e.action),
+          projectId: d.projectId ?? null,
+          projectName: d.projectName ?? null,
+          at: e.createdAt.toISOString(),
+        });
+      }),
+    };
+  });
+
+  // --- Projects ---------------------------------------------------------------------------------
+  app.get("/v1/projects", async (req) => {
+    const principal = await authenticate(req);
+    return listProjects(deps.db, principal, projectListQuery.parse(req.query));
+  });
+
+  app.post("/v1/projects", async (req, reply) => {
+    const principal = await authenticate(req);
+    const input = createProjectInput.parse(req.body);
+    const result = await idempotent(req, principal, "project.create", async () => {
+      const { projectId, plannerKey } = await createProject(deps.db, principal, input, req.id);
+      const upload = await issuePlannerUpload(
+        deps.store,
+        deps.redis,
+        principal,
+        projectId,
+        plannerKey,
+        input.planner,
+      );
+      return { status: 201, body: { projectId, upload } };
+    });
+    return reply.status(result.status).send(result.body);
+  });
+
+  app.get("/v1/projects/:projectId", async (req) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    return getProject(deps.db, principal, projectId, await hub.online(projectId));
+  });
+
+  app.patch("/v1/projects/:projectId", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    const input = updateProjectInput.parse(req.body);
+    const result = await idempotent(req, principal, "project.update", async () => {
+      await updateProject(deps.db, principal, projectId, input, req.id);
+      return {
+        status: 200,
+        body: await getProject(deps.db, principal, projectId, await hub.online(projectId)),
+      };
+    });
+    return reply.status(result.status).send(result.body);
+  });
+
+  /** A fresh upload URL for a new planner version (the first one comes with project creation). */
+  app.post("/v1/projects/:projectId/planner/upload", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    const file = createProjectInput.shape.planner.parse(req.body);
+    const access = await withTenant(deps.db, principal.tenantId, (tx) =>
+      getAccess(tx, principal, projectId),
+    );
+    if (!access.canEdit)
+      throw new HttpError(403, "Only owners and editors can upload the planner.");
+    const key = `tenants/${principal.tenantId}/planners/${projectId}/${uuidv7()}.pdf`;
+    return reply
+      .status(201)
+      .send(await issuePlannerUpload(deps.store, deps.redis, principal, projectId, key, file));
+  });
+
+  app.post("/v1/projects/:projectId/planner", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    const { key } = confirmPlannerInput.parse(req.body);
+    const result = await idempotent(req, principal, "planner.confirm", async () => {
+      const r = await confirmPlannerUpload(
+        deps.db,
+        deps.store,
+        deps.redis,
+        principal,
+        projectId,
+        key,
+        req.id,
+      );
+      return { status: 200, body: r };
+    });
+    return reply.status(result.status).send(result.body);
+  });
+
+  registerClerkWebhooks(app, {
+    db: deps.db,
+    directory: deps.directory,
+    signingSecret: deps.clerkWebhookSecret,
+  });
 
   // --- Phase 0 proof: start a workflow that publishes an event ------------------------------------
   app.post("/v1/projects/:projectId/hello", async (req, reply) => {

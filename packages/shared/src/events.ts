@@ -55,6 +55,8 @@ export const realtimeEvent = z.discriminatedUnion("type", [
     notificationId: z.uuid(),
     userId: z.uuid(),
   }),
+  z.object({ type: z.literal("project.updated"), ...base }),
+  z.object({ type: z.literal("presence.updated"), ...base, memberIds: z.array(z.uuid()) }),
   z.object({
     type: z.literal("budget.warning"),
     ...base,

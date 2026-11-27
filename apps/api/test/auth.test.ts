@@ -6,7 +6,7 @@ describe("Clerk claims", () => {
     expect(identityFromClaims({ sub: "user_1", o: { id: "org_1", rol: "admin" } })).toEqual({
       orgId: "org_1",
       userId: "user_1",
-      orgRole: "admin",
+      orgRole: "org:admin",
     });
   });
   it("reads the v1 flat organisation claims", () => {
