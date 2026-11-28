@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # Build from the repo root: docker build -f apps/worker/Dockerfile -t storyforge-worker .
-FROM node:22.14.0-bookworm-slim AS base
+FROM node:22.23.5-bookworm-slim AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
 RUN corepack enable && corepack prepare pnpm@9.15.4 --activate
 
@@ -12,7 +12,11 @@ RUN pnpm --filter @storyforge/worker build \
  && pnpm --filter @storyforge/worker deploy --prod /out \
  && cp -r apps/worker/dist /out/dist
 
-FROM node:22.14.0-bookworm-slim AS runtime
+FROM node:22.23.5-bookworm-slim AS runtime
+# Security updates for the OS, and no npm or corepack in the runtime image (only node runs here).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/* \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+    /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 ARG GIT_SHA=dev
 ENV NODE_ENV=production GIT_SHA=$GIT_SHA
 WORKDIR /app

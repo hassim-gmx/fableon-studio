@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # Build from the repo root: docker build -f apps/api/Dockerfile -t storyforge-api .
-FROM node:22.14.0-bookworm-slim AS base
+FROM node:22.23.5-bookworm-slim AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
 RUN corepack enable && corepack prepare pnpm@9.15.4 --activate
 
@@ -13,7 +13,11 @@ RUN pnpm --filter @storyforge/api build \
  && cp -r apps/api/dist /out/dist \
  && cp -r packages/db/migrations /out/migrations
 
-FROM node:22.14.0-bookworm-slim AS runtime
+FROM node:22.23.5-bookworm-slim AS runtime
+# Security updates for the OS, and no npm or corepack in the runtime image (only node runs here).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/* \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+    /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./

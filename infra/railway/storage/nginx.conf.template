@@ -1,0 +1,27 @@
+# CORS only for the web app's origin; every other request passes through unchanged (the Host
+# header is kept, so presigned signatures stay valid).
+worker_processes auto;
+events { worker_connections 4096; }
+http {
+  client_max_body_size 64m;
+  server {
+    listen ${PORT};
+    listen [::]:${PORT};
+    location / {
+      if ($request_method = OPTIONS) {
+        add_header Access-Control-Allow-Origin "${ALLOWED_ORIGIN}" always;
+        add_header Access-Control-Allow-Methods "GET, PUT, HEAD" always;
+        add_header Access-Control-Allow-Headers "*" always;
+        add_header Access-Control-Max-Age 3600 always;
+        return 204;
+      }
+      proxy_hide_header Access-Control-Allow-Origin;
+      add_header Access-Control-Allow-Origin "${ALLOWED_ORIGIN}" always;
+      add_header Access-Control-Expose-Headers "ETag" always;
+      proxy_set_header Host $http_host;
+      proxy_request_buffering off;
+      proxy_buffering off;
+      proxy_pass http://127.0.0.1:8333;
+    }
+  }
+}
