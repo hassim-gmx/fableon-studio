@@ -489,7 +489,9 @@ export async function revertPanel(
   shotId: string,
   versionId: string,
 ): Promise<void> {
-  await sceneForWrite(db, principal, projectId, sceneId);
+  const scene = await sceneForWrite(db, principal, projectId, sceneId);
+  if (scene.status === "generating" || scene.status === "in_review")
+    throw new HttpError(409, "This board is busy. Switch versions when it finishes.");
   const v = await withTenant(db, principal.tenantId, (tx) =>
     tx
       .select({ id: tables.panelVersion.id })
@@ -505,21 +507,26 @@ export async function revertPanel(
       .limit(1),
   );
   if (!v[0]) throw new HttpError(404, "That version does not belong to this panel.");
+  // Deliver to the workflow first (it rebuilds the board image and the board status in the
+  // background), then move the pointer now: switching versions is one row update, so the screen
+  // shows it at once instead of waiting for the board to recompose.
   await signalBoard(temporal, sceneId, "panelAction", {
     kind: "revert",
     shotId,
     versionId,
     memberId: principal.memberId,
   });
-  await markScene(
-    db,
-    redis,
-    principal,
-    projectId,
-    sceneId,
-    "generating",
-    "Switching back to the earlier version…",
+  await withTenant(db, principal.tenantId, (tx) =>
+    tx
+      .update(tables.shot)
+      .set({ currentPanelVersionId: versionId })
+      .where(and(eq(tables.shot.id, shotId), eq(tables.shot.sceneId, sceneId))),
   );
+  await publishProjectEvent(redis, {
+    type: "project.updated",
+    projectId,
+    at: new Date().toISOString(),
+  });
 }
 
 /** Panels on the board whose current version did not pass AI review (or was never reviewed). */

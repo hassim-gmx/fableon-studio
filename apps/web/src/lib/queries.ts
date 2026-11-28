@@ -504,8 +504,7 @@ export const useRevertPanel = (id: string) =>
         s.sceneId === v.sceneId
           ? {
               ...s,
-              status: "generating",
-              note: "Switching back to the earlier version…",
+              // Only the pointer moves; the board stays usable while its image recomposes.
               panels: s.panels.map((p) =>
                 p.shotId === v.shotId ? { ...p, currentVersionId: v.versionId } : p,
               ),
