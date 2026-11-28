@@ -25,9 +25,10 @@ export interface StoryboardsWorkflowInput {
 
 export type PanelAction =
   | { kind: "change"; shotId: string; comment: string; area: Area | null; memberId: string }
-  | { kind: "revert"; shotId: string; versionId: string; memberId: string };
+  | { kind: "revert"; shotId: string; versionId: string; memberId: string }
+  | { kind: "accept"; shotId: string; versionId: string; memberId: string };
 
-/** A one-line change (optionally to one area) or a free revert, for one panel. */
+/** A one-line change (optionally to one area), a free revert, or a person's approval of one panel. */
 export const panelActionSignal = defineSignal<[PanelAction]>("panelAction");
 /** `overridden`: panels the person approved although they did not pass AI review (audit trail). */
 export interface BoardApproval {
@@ -124,8 +125,8 @@ export async function sceneBoardWorkflow(input: SceneBoardInput): Promise<void> 
     });
 
   let results = new Map<string, PanelResult>();
-  const settle = async () => {
-    await compose.boardCompose({ ...ref, sceneId });
+  const settle = async (recompose = true) => {
+    if (recompose) await compose.boardCompose({ ...ref, sceneId });
     const failing = [...results.values()].filter((r) => !r.pass).map((r) => r.shotId);
     if (failing.length === 0) await status("awaiting_approval", null);
     else {
@@ -199,6 +200,25 @@ export async function sceneBoardWorkflow(input: SceneBoardInput): Promise<void> 
       return;
     }
     try {
+      if (action.kind === "accept") {
+        // A person approves this panel as it is: it counts as passed. Nothing is drawn or composed.
+        await text.panelAccept({
+          ...ref,
+          shotId: action.shotId,
+          versionId: action.versionId,
+          memberId: action.memberId,
+        });
+        const prev = results.get(action.shotId);
+        results.set(action.shotId, {
+          shotId: action.shotId,
+          versionId: action.versionId,
+          pass: true,
+          score: prev?.score ?? 0,
+          fixDelta: null,
+        });
+        await settle(false);
+        continue;
+      }
       if (action.kind === "revert") {
         // Reverting reuses that version's image and review: no model call, no cost.
         await text.panelRevert({ ...ref, shotId: action.shotId, versionId: action.versionId });

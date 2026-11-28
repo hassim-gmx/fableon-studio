@@ -73,6 +73,12 @@ function fakes(passing: (versionId: string, attempt: number) => boolean) {
       if (p) Object.assign(p, { versionId: i.versionId, reviewed: true, pass: true });
       return Promise.resolve();
     },
+    panelAccept: (i) => {
+      log.push(`accept ${i.shotId} ${i.versionId}`);
+      const p = panels.find((x) => x.shotId === i.shotId);
+      if (p) p.pass = true;
+      return Promise.resolve();
+    },
     boardStatus: (i) => {
       log.push(`status ${i.status}${i.status === "needs_human" ? `: ${i.note ?? ""}` : ""}`);
       return Promise.resolve();
@@ -194,5 +200,23 @@ describe("scene board workflow", () => {
     expect(log.filter((l) => l.startsWith("review"))).toHaveLength(1);
     expect(log).toContain("revert s1 to v0");
     expect(log.filter((l) => l === "compose")).toHaveLength(2);
+  });
+
+  it("a person approving a failed panel clears needs_human without drawing or composing", async () => {
+    const log = await run(
+      (v) => v === "s1.1",
+      async (h) => {
+        await h.signal("panelAction", {
+          kind: "accept",
+          shotId: "s2",
+          versionId: "s2.2",
+          memberId: "m",
+        });
+        await approve(h);
+      },
+    );
+    const i = log.indexOf("accept s2 s2.2");
+    expect(i).toBeGreaterThan(-1);
+    expect(log.slice(i)).toEqual(["accept s2 s2.2", "status awaiting_approval", "approve"]);
   });
 });

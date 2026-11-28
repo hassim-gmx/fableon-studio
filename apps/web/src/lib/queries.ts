@@ -382,6 +382,7 @@ export interface PanelVersion {
   createdAt: string;
   origin: "draw" | "fix" | "change" | "area";
   comment: string | null;
+  approved: boolean;
   review: {
     verdict: string;
     score: number;
@@ -522,4 +523,32 @@ export const useApproveBoard = (id: string) =>
         body: { override: v.override },
       }),
     (scenes, v) => sceneState(scenes, v.sceneId, "approved", null),
+  );
+
+export const useApprovePanel = (id: string) =>
+  useBoardMutation<{ sceneId: string; shotId: string; versionId: string }>(
+    id,
+    (api, v) =>
+      api(`/v1/projects/${id}/scenes/${v.sceneId}/shots/${v.shotId}/approve`, {
+        method: "POST",
+        body: { versionId: v.versionId },
+      }),
+    (scenes, v) =>
+      scenes.map((s) =>
+        s.sceneId === v.sceneId
+          ? {
+              ...s,
+              panels: s.panels.map((p) =>
+                p.shotId === v.shotId
+                  ? {
+                      ...p,
+                      versions: p.versions.map((x) =>
+                        x.id === v.versionId ? { ...x, approved: true } : x,
+                      ),
+                    }
+                  : p,
+              ),
+            }
+          : s,
+      ),
   );

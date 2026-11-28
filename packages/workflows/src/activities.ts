@@ -152,6 +152,10 @@ export interface StoryboardActivities {
   /** Compose the board PNG in code from the current panels (no model call). */
   boardCompose(input: LibraryRef & { sceneId: string }): Promise<string>;
   panelRevert(input: LibraryRef & { shotId: string; versionId: string }): Promise<void>;
+  /** A person approves one panel version as it is (overrides the AI review for that panel). */
+  panelAccept(
+    input: LibraryRef & { shotId: string; versionId: string; memberId: string },
+  ): Promise<void>;
   boardStatus(
     input: LibraryRef & {
       sceneId: string;

@@ -12,6 +12,7 @@ import {
   type PanelVersion,
   type SceneBoard,
   useApproveBoard,
+  useApprovePanel,
   useBoards,
   useChangePanel,
   useRevertPanel,
@@ -57,6 +58,7 @@ const current = (p: Panel): PanelVersion | undefined =>
 
 function panelChip(p: Panel): { label: string; tone: string } | null {
   const v = current(p);
+  if (v?.approved) return { label: "Approved", tone: "pass" };
   if (!v?.review) return null;
   if (v.review.verdict === "fail") return { label: "Fail", tone: "fail" };
   if (v.review.verdict === "warn") return { label: "Warn", tone: "warn" };
@@ -67,8 +69,9 @@ function panelChip(p: Panel): { label: string; tone: string } | null {
 /** Panels the AI review failed (or never reviewed): approving over them needs a confirmation. */
 function notPassed(scene: SceneBoard): { code: string; failed: string[] }[] {
   return scene.panels.flatMap((x) => {
-    const r = current(x)?.review;
-    if (r && r.verdict !== "fail") return [];
+    const cur = current(x);
+    const r = cur?.review;
+    if (cur?.approved || (r && r.verdict !== "fail")) return [];
     return [
       {
         code: x.code,
@@ -429,10 +432,15 @@ function PanelEditor({
 }) {
   const change = useChangePanel(projectId);
   const revert = useRevertPanel(projectId);
+  const approvePanel = useApprovePanel(projectId);
+  const [confirmPanel, setConfirmPanel] = useState(false);
   const [comment, setComment] = useState("");
   const input = useRef<HTMLInputElement>(null);
   // Start each panel with an empty change box.
-  useEffect(() => setComment(""), [index]);
+  useEffect(() => {
+    setComment("");
+    setConfirmPanel(false);
+  }, [index]);
   const use = (text: string) => {
     setComment(text);
     input.current?.focus();
@@ -470,6 +478,73 @@ function PanelEditor({
           label: "AI review",
           render: () => (
             <>
+              {cv && canEdit ? (
+                cv.approved ? (
+                  <div className="row" style={{ gap: 8 }}>
+                    <span className="chip pass">✓ Approved</span>
+                    <span className="tiny muted">
+                      This panel counts as passed. A change or redraw makes a new version to review.
+                    </span>
+                  </div>
+                ) : confirmPanel ? (
+                  <div className="note stack small" style={{ gap: 8 }} role="alert">
+                    <span>
+                      <b>Approve {panel.code} anyway? </b>
+                      {cv.review
+                        ? `The AI review failed ${
+                            cv.review.checks
+                              .filter((c) => c.verdict === "fail")
+                              .map((c) => (CHECK_LABEL[c.name] ?? c.name).toLowerCase())
+                              .join(", ") || "its pass mark"
+                          }.`
+                        : "This panel has not been reviewed yet."}{" "}
+                      Your approval is recorded.
+                    </span>
+                    <div className="row" style={{ justifyContent: "flex-end" }}>
+                      <button
+                        className="btn sm"
+                        type="button"
+                        onClick={() => setConfirmPanel(false)}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        className="btn primary sm"
+                        type="button"
+                        disabled={approvePanel.isPending}
+                        onClick={() =>
+                          approvePanel.mutate(
+                            { sceneId: scene.sceneId, shotId: panel.shotId, versionId: cv.id },
+                            { onSuccess: () => setConfirmPanel(false) },
+                          )
+                        }
+                      >
+                        Approve anyway
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    className="btn primary sm"
+                    type="button"
+                    style={{ alignSelf: "flex-start" }}
+                    disabled={busy || approvePanel.isPending}
+                    title={busy ? "This board is busy. Approve when it finishes." : undefined}
+                    onClick={() =>
+                      cv.review && cv.review.verdict !== "fail"
+                        ? approvePanel.mutate({
+                            sceneId: scene.sceneId,
+                            shotId: panel.shotId,
+                            versionId: cv.id,
+                          })
+                        : setConfirmPanel(true)
+                    }
+                  >
+                    Approve panel
+                  </button>
+                )
+              ) : null}
+              {approvePanel.isError ? <p className="err">{approvePanel.error.message}</p> : null}
               {cv?.review ? (
                 <>
                   <div className="row between">
@@ -604,7 +679,7 @@ function PanelEditor({
                 </form>
               ) : null}
               {change.isError ? <p className="err">{change.error.message}</p> : null}
-              {onApprove && cv?.review?.verdict === "fail" ? (
+              {onApprove && !cv?.approved && cv?.review?.verdict === "fail" ? (
                 <div
                   className="stack"
                   style={{ gap: 6, borderTop: "1px solid var(--line)", paddingTop: 14 }}

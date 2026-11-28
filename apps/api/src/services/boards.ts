@@ -26,6 +26,8 @@ export interface PanelVersionView {
   /** What produced it: first draw, automatic fix, a person's change, or an area change. */
   origin: "draw" | "fix" | "change" | "area";
   comment: string | null;
+  /** A person approved this version (on its own, or with the board). */
+  approved: boolean;
   review: {
     verdict: string;
     score: number;
@@ -193,6 +195,7 @@ export async function getBoards(
           createdAt: v.createdAt.toISOString(),
           origin: !spec.fixDelta ? "draw" : spec.area ? "area" : human ? "change" : "fix",
           comment: spec.fixDelta ?? null,
+          approved: v.status === "approved",
           review: r
             ? {
                 verdict: r.verdict,
@@ -424,6 +427,58 @@ export async function changePanel(
   );
 }
 
+/** A person approves one panel as it is; the board can then be approved without an override. */
+export async function approvePanel(
+  db: Database,
+  redis: Redis,
+  temporal: TemporalClient,
+  principal: Principal,
+  projectId: string,
+  sceneId: string,
+  shotId: string,
+  versionId: string,
+): Promise<void> {
+  const scene = await sceneForWrite(db, principal, projectId, sceneId);
+  if (scene.status === "generating" || scene.status === "in_review")
+    throw new HttpError(409, "This board is busy. Approve the panel when it finishes.");
+  const v = await withTenant(db, principal.tenantId, (tx) =>
+    tx
+      .select({ current: tables.shot.currentPanelVersionId, status: tables.panelVersion.status })
+      .from(tables.shot)
+      .innerJoin(tables.panelVersion, eq(tables.panelVersion.id, versionId))
+      .where(
+        and(
+          eq(tables.shot.id, shotId),
+          eq(tables.shot.sceneId, sceneId),
+          eq(tables.panelVersion.shotId, shotId),
+        ),
+      )
+      .limit(1),
+  );
+  if (!v[0]) throw new HttpError(404, "That version does not belong to this panel.");
+  if (v[0].current !== versionId)
+    throw new HttpError(409, "Only the version on the board can be approved. Go back to it first.");
+  if (v[0].status === "approved") return;
+  await signalBoard(temporal, sceneId, "panelAction", {
+    kind: "accept",
+    shotId,
+    versionId,
+    memberId: principal.memberId,
+  });
+  // Show it at once; the workflow writes the same state and the audit row.
+  await withTenant(db, principal.tenantId, (tx) =>
+    tx
+      .update(tables.panelVersion)
+      .set({ status: "approved" })
+      .where(eq(tables.panelVersion.id, versionId)),
+  );
+  await publishProjectEvent(redis, {
+    type: "project.updated",
+    projectId,
+    at: new Date().toISOString(),
+  });
+}
+
 export async function revertPanel(
   db: Database,
   redis: Redis,
@@ -471,13 +526,20 @@ export async function revertPanel(
 async function panelsNotPassed(db: Database, principal: Principal, sceneId: string) {
   return withTenant(db, principal.tenantId, async (tx) => {
     const rows = await tx
-      .select({ code: tables.shot.code, verdict: tables.review.verdict })
+      .select({
+        code: tables.shot.code,
+        verdict: tables.review.verdict,
+        status: tables.panelVersion.status,
+      })
       .from(tables.shot)
       .leftJoin(tables.panelVersion, eq(tables.panelVersion.id, tables.shot.currentPanelVersionId))
       .leftJoin(tables.review, eq(tables.review.id, tables.panelVersion.reviewId))
       .where(eq(tables.shot.sceneId, sceneId))
       .orderBy(asc(tables.shot.ordinal));
-    return rows.filter((r) => r.verdict !== "pass" && r.verdict !== "warn").map((r) => r.code);
+    // A panel a person approved counts as passed, whatever the AI said.
+    return rows
+      .filter((r) => r.status !== "approved" && r.verdict !== "pass" && r.verdict !== "warn")
+      .map((r) => r.code);
   });
 }
 

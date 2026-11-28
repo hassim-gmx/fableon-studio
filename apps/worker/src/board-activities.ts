@@ -458,6 +458,51 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
       });
     },
 
+    async panelAccept(input) {
+      await withTenant(db, input.tenantId, async (tx) => {
+        const v = await tx
+          .select({ id: tables.panelVersion.id, verdict: tables.review.verdict })
+          .from(tables.panelVersion)
+          .leftJoin(tables.review, eq(tables.review.id, tables.panelVersion.reviewId))
+          .where(
+            and(
+              eq(tables.panelVersion.id, input.versionId),
+              eq(tables.panelVersion.shotId, input.shotId),
+            ),
+          )
+          .limit(1);
+        if (!v[0]) return;
+        await tx
+          .update(tables.panelVersion)
+          .set({ status: "approved" })
+          .where(eq(tables.panelVersion.id, input.versionId));
+        // Idempotent: a retried activity finds the audit row and does not add a second one.
+        const done = await tx
+          .select({ id: tables.approval.id })
+          .from(tables.approval)
+          .where(
+            and(
+              eq(tables.approval.entityType, "panel"),
+              eq(tables.approval.versionId, input.versionId),
+            ),
+          )
+          .limit(1);
+        if (done[0]) return;
+        await tx.insert(tables.approval).values({
+          tenantId: input.tenantId,
+          projectId: input.projectId,
+          entityType: "panel",
+          entityId: input.shotId,
+          versionId: input.versionId,
+          decision: "approved",
+          comment:
+            v[0].verdict === "fail" || !v[0].verdict ? "Approved over failed AI review" : null,
+          actorMemberId: input.memberId,
+        });
+      });
+      await event(input);
+    },
+
     async boardStatus(input) {
       await withTenant(db, input.tenantId, (tx) =>
         tx

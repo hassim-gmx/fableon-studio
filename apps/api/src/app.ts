@@ -38,7 +38,14 @@ import {
   registerUploadedReference,
   startLibrary,
 } from "./services/library";
-import { approveBoard, changePanel, getBoards, revertPanel, startBoards } from "./services/boards";
+import {
+  approveBoard,
+  approvePanel,
+  changePanel,
+  getBoards,
+  revertPanel,
+  startBoards,
+} from "./services/boards";
 import { approvePlan, editBibleFile, getPlan, startIntake } from "./services/plan";
 import { confirmPlannerUpload, issuePlannerUpload } from "./services/uploads";
 import { SseHub } from "./sse";
@@ -672,6 +679,26 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         versionId,
       );
       return { status: 202, body: { status: "reverting" } };
+    });
+    return reply.status(result.status).send(result.body);
+  });
+
+  app.post("/v1/projects/:projectId/scenes/:sceneId/shots/:shotId/approve", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId, sceneId, shotId } = panelParams.parse(req.params);
+    const { versionId } = z.object({ versionId: z.uuid() }).parse(req.body);
+    const result = await idempotent(req, principal, "panel.approve", async () => {
+      await approvePanel(
+        deps.db,
+        deps.redis,
+        await deps.temporal(),
+        principal,
+        projectId,
+        sceneId,
+        shotId,
+        versionId,
+      );
+      return { status: 202, body: { status: "approved" } };
     });
     return reply.status(result.status).send(result.body);
   });
