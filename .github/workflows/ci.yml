@@ -65,8 +65,13 @@ jobs:
             chrislusf/seaweedfs:3.97 server -dir=/data -ip.bind=0.0.0.0 -s3 -s3.port=9000 \
             -s3.config=/etc/seaweedfs/s3.json -master.volumeSizeLimitMB=64 -volume.max=0
           for i in $(seq 1 60); do curl -sf http://localhost:9333/cluster/healthz && break; sleep 2; done
-          sleep 3
-          printf 's3.bucket.create -name storyforge-test\n' | docker exec -i s3 weed shell -master=localhost:9333
+          # The filer can come up after the master; retry until the bucket is really listed.
+          for i in $(seq 1 40); do
+            printf 's3.bucket.create -name storyforge-test\n' | docker exec -i s3 weed shell -master=localhost:9333 >/dev/null 2>&1 || true
+            printf 's3.bucket.list\n' | docker exec -i s3 weed shell -master=localhost:9333 2>/dev/null | grep -q storyforge-test && break
+            sleep 2
+          done
+          printf 's3.bucket.list\n' | docker exec -i s3 weed shell -master=localhost:9333 2>/dev/null | grep -q storyforge-test
 
       - run: pnpm lint
       - run: pnpm format:check

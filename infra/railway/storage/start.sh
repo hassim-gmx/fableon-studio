@@ -15,7 +15,11 @@ for i in $(seq 1 90); do
   wget -qO- http://127.0.0.1:9333/cluster/healthz >/dev/null 2>&1 && break
   sleep 1
 done
-sleep 3
-printf 's3.bucket.create -name %s\n' "$S3_BUCKET" | weed shell -master=127.0.0.1:9333 >/dev/null 2>&1 || true
+# The filer can come up after the master; retry until the bucket is really listed.
+for i in $(seq 1 60); do
+  printf 's3.bucket.create -name %s\n' "$S3_BUCKET" | weed shell -master=127.0.0.1:9333 >/dev/null 2>&1 || true
+  printf 's3.bucket.list\n' | weed shell -master=127.0.0.1:9333 2>/dev/null | grep -q "$S3_BUCKET" && break
+  sleep 2
+done
 envsubst '${PORT} ${ALLOWED_ORIGIN}' < /etc/nginx/storyforge.conf.template > /etc/nginx/nginx.conf
 exec nginx -g 'daemon off;'
