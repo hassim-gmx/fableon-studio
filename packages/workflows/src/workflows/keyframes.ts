@@ -39,6 +39,8 @@ const acts = (prefix: string, queue: "text" | "vision" | "image") =>
   proxyActivities<KeyframeActivities>({
     taskQueue: taskQueue(prefix, queue),
     startToCloseTimeout: "10 minutes",
+    // Workers heartbeat every 10 s (apps/worker/src/heartbeat.ts): a dead worker is noticed fast.
+    heartbeatTimeout: "45 seconds",
     retry: { ...RESILIENT_RETRY, nonRetryableErrorTypes: NON_RETRYABLE },
   });
 

@@ -35,6 +35,8 @@ export async function intakeWorkflow(input: IntakeWorkflowInput): Promise<string
   const acts = proxyActivities<IntakeActivities>({
     taskQueue: taskQueue(input.queuePrefix, "text"),
     startToCloseTimeout: "5 minutes",
+    // Workers heartbeat every 10 s (apps/worker/src/heartbeat.ts): a dead worker is noticed fast.
+    heartbeatTimeout: "45 seconds",
     // Infrastructure retries only; model-output failures are counted by the loop below.
     retry: { maximumAttempts: 3, nonRetryableErrorTypes: NON_RETRYABLE },
   });

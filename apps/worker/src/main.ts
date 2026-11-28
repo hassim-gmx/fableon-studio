@@ -12,6 +12,7 @@ import { createActivities } from "./activities";
 import { createIntakeActivities } from "./intake-activities";
 import { createBoardActivities } from "./board-activities";
 import { createExportActivities } from "./export-activities";
+import { withHeartbeats } from "./heartbeat";
 import { createLibraryActivities } from "./library-activities";
 import { createNotifyActivities } from "./notify-activities";
 import { createRunActivities } from "./run-activities";
@@ -52,7 +53,7 @@ const workflowSource = existsSync(bundlePath)
   ? { workflowBundle: { codePath: bundlePath } }
   : { workflowsPath: WORKFLOWS_ENTRY };
 
-const activities = {
+const activities = withHeartbeats({
   ...createActivities({ gateway, redis }),
   ...createIntakeActivities({ db: db.db, redis, store, gateway }),
   ...createLibraryActivities({
@@ -85,7 +86,7 @@ const activities = {
     slackWebhookUrl: env.SLACK_WEBHOOK_URL,
     log: (msg, data) => log.warn(data ?? {}, msg),
   }),
-};
+});
 const concurrency: Record<string, number> = {
   text: 32,
   vision: 16,
