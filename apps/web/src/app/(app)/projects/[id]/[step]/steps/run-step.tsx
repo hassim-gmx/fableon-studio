@@ -90,7 +90,7 @@ export function RunStep({ p }: { p: ProjectDetailDto }) {
               Cancel run
             </button>
           ) : null}
-          {run.status === "failed" && run.canEdit ? (
+          {(run.status === "failed" || run.status === "cancelled") && run.canEdit ? (
             <button
               className="btn primary"
               type="button"

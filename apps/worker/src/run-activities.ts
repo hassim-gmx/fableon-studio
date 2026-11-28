@@ -70,6 +70,15 @@ keyframes of the scene, for continuity only; do not return results for them.`;
 
 const label = (code: string, slot: "start" | "end") => (slot === "end" ? `${code}_end` : code);
 
+/**
+ * Usage tags for run calls (brief usage log): a keyframe is logged against its shot ID, end
+ * frames too (the step says "keyframe end"); a scene review against the scene ID.
+ */
+export const runUsageTag = {
+  keyframe: (shotCode: string): string => shotCode,
+  review: (shotCode: string): string => shotCode.slice(0, 3),
+};
+
 export function createRunActivities(deps: RunDeps): KeyframeActivities {
   const { db, redis, store, gateway } = deps;
   // Snapshots never change after runPrepare, so caching them per process is safe.
@@ -256,7 +265,7 @@ export function createRunActivities(deps: RunDeps): KeyframeActivities {
         tenantId: input.tenantId,
         projectId: input.projectId,
         runId: input.runId,
-        shotId: label(input.item.code, input.item.slot),
+        shotId: runUsageTag.keyframe(input.item.code),
         lane: "live" as const,
         attempt: input.attempt,
         budget: caps,
@@ -511,7 +520,7 @@ export function createRunActivities(deps: RunDeps): KeyframeActivities {
         tenantId: input.tenantId,
         projectId: input.projectId,
         runId: input.runId,
-        shotId: `RUN:${sceneCode}`,
+        shotId: runUsageTag.review(sceneCode),
         step: "keyframe review",
         lane: "live",
         attempt: input.attempt,

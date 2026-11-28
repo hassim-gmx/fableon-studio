@@ -512,7 +512,8 @@ export async function resumeRun(
         .limit(1)
     )[0];
     if (!r) throw new HttpError(404, "That run does not exist.");
-    if (r.status !== "failed") throw new HttpError(409, "Only a stopped run can be resumed.");
+    if (r.status !== "failed" && r.status !== "cancelled")
+      throw new HttpError(409, "Only a stopped or cancelled run can be resumed.");
     const other = await tx
       .select({ id: tables.keyframeRun.id })
       .from(tables.keyframeRun)
@@ -546,8 +547,9 @@ export async function resumeRun(
           pauseAfterNeedsHuman: config.pauseAfterNeedsHuman ?? 3,
         },
       ],
-      // Only a run whose workflow ended badly may start again under the same id.
-      workflowIdReusePolicy: "ALLOW_DUPLICATE_FAILED_ONLY",
+      // The database row is the guard (stopped or cancelled, no other active run); Temporal still
+      // refuses if this workflow is somehow running.
+      workflowIdReusePolicy: "ALLOW_DUPLICATE",
     });
   } catch (err) {
     await withTenant(db, principal.tenantId, (tx) =>
