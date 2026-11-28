@@ -111,6 +111,9 @@ const workers = await Promise.all(
           identity: `${hostname()}:${BUILD}:${q}`,
           activities,
           maxConcurrentActivityTaskExecutions: concurrency[q] ?? 8,
+          // On shutdown (a deploy or a restart), let in-flight activities finish instead of
+          // cancelling them; a cancelled activity would wait out its full timeout before a retry.
+          shutdownGraceTime: "60s",
         }),
   ),
 );

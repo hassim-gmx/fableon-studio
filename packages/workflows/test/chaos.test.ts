@@ -79,6 +79,8 @@ describe("chaos: workers restart during a run", () => {
               connection: env.nativeConnection,
               taskQueue: taskQueue(prefix, q),
               activities: acts,
+              // As in apps/worker: in-flight activities finish before the worker stops.
+              shutdownGraceTime: "10s",
             }),
           ),
         ]);
