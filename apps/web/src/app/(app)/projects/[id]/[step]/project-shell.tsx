@@ -14,6 +14,7 @@ import { usd } from "../../../../../lib/format";
 import { useProject } from "../../../../../lib/queries";
 import { AnimaticStep } from "./steps/animatic-step";
 import { BoardsStep } from "./steps/boards-step";
+import { ExportStep } from "./steps/export-step";
 import { ImportStep } from "./steps/import-step";
 import { KeyframesStep } from "./steps/keyframes-step";
 import { LibraryStep } from "./steps/library-step";
@@ -168,6 +169,8 @@ export function ProjectShell({ id, step }: { id: string; step: ProjectStep }) {
             <KeyframesStep p={p} />
           ) : step === "animatic" && current?.state !== "locked" ? (
             <AnimaticStep p={p} />
+          ) : step === "export" && current?.state !== "locked" ? (
+            <ExportStep p={p} />
           ) : (
             <LockedStep label={current?.label ?? ""} meta={current?.meta ?? ""} />
           )}

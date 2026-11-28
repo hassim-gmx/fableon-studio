@@ -55,6 +55,13 @@ import {
   setThreadStatus,
 } from "./services/comments";
 import {
+  getCostReport,
+  listExports,
+  sendToTrack,
+  setTrackEndpoint,
+  startExport,
+} from "./services/exports";
+import {
   approveKeyframe,
   approvePassed,
   getAnimatic,
@@ -89,6 +96,8 @@ export interface AppDeps {
   trustProxy?: boolean;
   /** Absolute base URL of the web app, for links in notification emails. */
   webAppUrl?: string;
+  /** Local development only: allow http:// webhook addresses for the voice and video tracks. */
+  allowHttpWebhooks?: boolean;
 }
 
 declare module "fastify" {
@@ -1028,6 +1037,81 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       .header("Content-Type", "application/x-subrip; charset=utf-8")
       .header("Content-Disposition", `attachment; filename="${scene}.srt"`)
       .send(srt);
+  });
+
+  // --- Export, hand-off and cost (Phase 8) -------------------------------------------------------
+  const track = z.enum(["voice", "video"]);
+
+  app.get("/v1/projects/:projectId/exports", async (req) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    return listExports(deps.db, deps.store, principal, projectId);
+  });
+
+  app.post("/v1/projects/:projectId/exports", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    const { tracks } = z
+      .object({ tracks: z.array(track).max(2).default([]) })
+      .parse(req.body ?? {});
+    const result = await idempotent(req, principal, "export.start", async () => ({
+      status: 202,
+      body: await startExport(
+        deps.db,
+        deps.redis,
+        await deps.temporal(),
+        principal,
+        projectId,
+        deps.queuePrefix,
+        tracks,
+      ),
+    }));
+    return reply.status(result.status).send(result.body);
+  });
+
+  app.post("/v1/projects/:projectId/exports/:exportId/send", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId, exportId } = z
+      .object({ projectId: z.uuid(), exportId: z.uuid() })
+      .parse(req.params);
+    const body = z.object({ track }).parse(req.body);
+    const result = await idempotent(req, principal, "export.send", async () => {
+      await sendToTrack(
+        deps.db,
+        await deps.temporal(),
+        principal,
+        projectId,
+        exportId,
+        deps.queuePrefix,
+        body.track,
+      );
+      return { status: 202, body: { status: "sending" } };
+    });
+    return reply.status(result.status).send(result.body);
+  });
+
+  app.put("/v1/tracks/:track", async (req) => {
+    const principal = await authenticate(req);
+    const params = z.object({ track }).parse(req.params);
+    const { url } = z
+      .object({
+        url: z
+          .url()
+          .refine(
+            (u) => u.startsWith("https://") || deps.allowHttpWebhooks === true,
+            "Use an https address",
+          )
+          .nullable(),
+      })
+      .parse(req.body);
+    await setTrackEndpoint(deps.db, principal, params.track, url);
+    return { track: params.track, url };
+  });
+
+  app.get("/v1/projects/:projectId/costs", async (req) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    return getCostReport(deps.db, principal, projectId);
   });
 
   registerClerkWebhooks(app, {

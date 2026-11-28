@@ -43,4 +43,18 @@ describe("object store", () => {
     expect(await (await fetch(url)).text()).toBe("signed");
     await store.delete(key);
   });
+
+  it("streams a large object in parts and reassembles it exactly", async () => {
+    const key = `test/${Date.now()}-multi.bin`;
+    const up = await store.multipart(key, "application/octet-stream", 5 * 1024 * 1024);
+    const a = Buffer.alloc(5 * 1024 * 1024 + 7, 1);
+    const b = Buffer.alloc(1234, 2);
+    await up.write(a);
+    await up.write(b);
+    await up.finish();
+    const got = await store.get(key);
+    expect(got?.length).toBe(a.length + b.length);
+    expect(got?.at(-1)).toBe(2);
+    await store.delete(key);
+  });
 });

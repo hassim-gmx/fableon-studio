@@ -1031,3 +1031,93 @@ export function useAnimatic(projectId: string) {
     staleTime: 60_000,
   });
 }
+
+// --- Export, hand-off and cost ------------------------------------------------------------------
+
+export interface ExportItem {
+  id: string;
+  status: string;
+  note: string | null;
+  createdAt: string;
+  completedAt: string | null;
+  sizeBytes: number | null;
+  files: number | null;
+  leftOut: string[];
+  downloadUrl: string | null;
+  manifestUrl: string | null;
+  deliveries: { track: string; status: string; at: string; code: number | null }[];
+}
+export interface ExportsView {
+  items: ExportItem[];
+  canEdit: boolean;
+  tracks: { track: string; url: string }[];
+  canManageTracks: boolean;
+}
+export interface CostReport {
+  totalUsd: number;
+  byStage: { stage: string; usd: number; calls: number }[];
+  approvedKeyframes: number;
+  perApprovedKeyframeUsd: number | null;
+  panelsFirstTimeRate: number | null;
+  keyframesFirstTimeRate: number | null;
+  retries: number;
+  commentsResolved: number;
+  perShot: {
+    shotId: string;
+    storyboardUsd: number;
+    keyframeUsd: number;
+    sharedUsd: number;
+    retries: number;
+    totalUsd: number;
+  }[];
+}
+
+export function useExports(projectId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ["exports", projectId],
+    queryFn: () => api<ExportsView>(`/v1/projects/${projectId}/exports`),
+    refetchInterval: (q) =>
+      q.state.data?.items.some((i) => i.status === "queued" || i.status === "building")
+        ? 3000
+        : 5 * 60_000,
+  });
+}
+
+export function useCostReport(projectId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ["costs", projectId],
+    queryFn: () => api<CostReport>(`/v1/projects/${projectId}/costs`),
+  });
+}
+
+function useExportMutation<V>(
+  projectId: string,
+  fn: (api: ReturnType<typeof useApi>, v: V) => Promise<unknown>,
+) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: V) => fn(api, v),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["exports", projectId] }),
+  });
+}
+
+export const useStartExport = (projectId: string) =>
+  useExportMutation<{ tracks: ("voice" | "video")[] }>(projectId, (api, v) =>
+    api(`/v1/projects/${projectId}/exports`, { method: "POST", body: v }),
+  );
+
+export const useSendToTrack = (projectId: string) =>
+  useExportMutation<{ exportId: string; track: "voice" | "video" }>(projectId, (api, v) =>
+    api(`/v1/projects/${projectId}/exports/${v.exportId}/send`, {
+      method: "POST",
+      body: { track: v.track },
+    }),
+  );
+
+export const useSetTrack = (projectId: string) =>
+  useExportMutation<{ track: "voice" | "video"; url: string | null }>(projectId, (api, v) =>
+    api(`/v1/tracks/${v.track}`, { method: "PUT", body: { url: v.url } }),
+  );

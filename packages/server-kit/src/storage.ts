@@ -1,4 +1,7 @@
 import {
+  AbortMultipartUploadCommand,
+  CompleteMultipartUploadCommand,
+  CreateMultipartUploadCommand,
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
@@ -6,6 +9,7 @@ import {
   NotFound,
   PutObjectCommand,
   S3Client,
+  UploadPartCommand,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
@@ -84,10 +88,85 @@ export class ObjectStore {
     await this.s3.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
   }
 
-  async presignGet(key: string, expiresInSeconds = 300): Promise<string> {
-    return getSignedUrl(this.s3, new GetObjectCommand({ Bucket: this.bucket, Key: key }), {
-      expiresIn: Math.min(expiresInSeconds, MAX_PRESIGN_SECONDS),
-    });
+  async presignGet(key: string, expiresInSeconds = 300, downloadName?: string): Promise<string> {
+    return getSignedUrl(
+      this.s3,
+      new GetObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        ...(downloadName
+          ? {
+              ResponseContentDisposition: `attachment; filename="${downloadName.replace(/"/g, "")}"`,
+            }
+          : {}),
+      }),
+      { expiresIn: Math.min(expiresInSeconds, MAX_PRESIGN_SECONDS) },
+    );
+  }
+
+  /**
+   * Stream a large object in parts (exports): bytes are buffered to `partSize` and uploaded part
+   * by part, so memory stays flat however big the file gets. Call `finish` or `abort`.
+   */
+  async multipart(
+    key: string,
+    contentType: string,
+    partSize = 8 * 1024 * 1024,
+  ): Promise<{
+    write: (chunk: Buffer) => Promise<void>;
+    finish: () => Promise<void>;
+    abort: () => Promise<void>;
+  }> {
+    const created = await this.s3.send(
+      new CreateMultipartUploadCommand({ Bucket: this.bucket, Key: key, ContentType: contentType }),
+    );
+    const uploadId = created.UploadId;
+    if (!uploadId) throw new Error("The storage service did not start the upload");
+    const parts: { ETag: string; PartNumber: number }[] = [];
+    let pending: Buffer[] = [];
+    let pendingSize = 0;
+    const flush = async () => {
+      if (pendingSize === 0) return;
+      const body = Buffer.concat(pending);
+      pending = [];
+      pendingSize = 0;
+      const PartNumber = parts.length + 1;
+      const res = await this.s3.send(
+        new UploadPartCommand({
+          Bucket: this.bucket,
+          Key: key,
+          UploadId: uploadId,
+          PartNumber,
+          Body: body,
+        }),
+      );
+      parts.push({ ETag: res.ETag ?? "", PartNumber });
+    };
+    return {
+      write: async (chunk) => {
+        pending.push(chunk);
+        pendingSize += chunk.length;
+        if (pendingSize >= partSize) await flush();
+      },
+      finish: async () => {
+        await flush();
+        await this.s3.send(
+          new CompleteMultipartUploadCommand({
+            Bucket: this.bucket,
+            Key: key,
+            UploadId: uploadId,
+            MultipartUpload: { Parts: parts },
+          }),
+        );
+      },
+      abort: async () => {
+        await this.s3
+          .send(
+            new AbortMultipartUploadCommand({ Bucket: this.bucket, Key: key, UploadId: uploadId }),
+          )
+          .catch(() => undefined);
+      },
+    };
   }
 
   async presignPut(key: string, contentType: string, expiresInSeconds = 300): Promise<string> {

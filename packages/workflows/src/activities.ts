@@ -265,6 +265,26 @@ export interface KeyframeActivities {
   runNotify(input: RunRef & { notice: RunNotice; text: string }): Promise<string[]>;
 }
 
+// --- Export and hand-off (Phase 8) -------------------------------------------------------------
+
+export interface ExportRef extends LibraryRef {
+  exportId: string;
+}
+
+export interface ExportActivities {
+  /** Build the ZIP in the brief's layout plus manifest, reports and notes; stream it to storage. */
+  exportBuild(input: ExportRef): Promise<{ sizeBytes: number; files: number }>;
+  exportFailed(input: ExportRef & { note: string }): Promise<void>;
+  /** In-app and email notice for the person who asked; returns outbox ids to deliver. */
+  exportNotify(input: ExportRef): Promise<string[]>;
+  /** Active endpoints for a track (voice, video) in this organisation. */
+  webhookTargets(input: LibraryRef & { track: "voice" | "video" }): Promise<string[]>;
+  /** Signed POST of the export (fresh links and the manifest) to one endpoint; recorded. */
+  webhookDeliver(
+    input: ExportRef & { endpointId: string; track: "voice" | "video" },
+  ): Promise<number>;
+}
+
 /** Notification delivery (email, Slack). Runs on the notify queue. */
 export interface NotifyActivities {
   deliverNotifications(input: { tenantId: string; ids: string[] }): Promise<{ sent: number }>;

@@ -10,6 +10,7 @@ import { existsSync } from "node:fs";
 import { createActivities } from "./activities";
 import { createIntakeActivities } from "./intake-activities";
 import { createBoardActivities } from "./board-activities";
+import { createExportActivities } from "./export-activities";
 import { createLibraryActivities } from "./library-activities";
 import { createNotifyActivities } from "./notify-activities";
 import { createRunActivities } from "./run-activities";
@@ -62,6 +63,13 @@ const activities = {
     gateway,
     passScore: env.REVIEW_PASS_SCORE,
     webAppUrl: env.WEB_APP_URL,
+  }),
+  ...createExportActivities({
+    db: db.db,
+    redis,
+    store,
+    webAppUrl: env.WEB_APP_URL,
+    webhookSecret: env.TRACK_WEBHOOK_SECRET,
   }),
   ...createNotifyActivities({
     db: db.db,

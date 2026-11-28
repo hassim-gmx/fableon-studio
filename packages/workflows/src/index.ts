@@ -23,3 +23,5 @@ export type { KeyframeRunInput } from "./workflows/keyframes";
 /** One workflow per keyframe run (the run row's id). */
 export const keyframeRunWorkflowId = (runId: string): string => `keyframe-run-${runId}`;
 export type { KeyframeRedrawInput } from "./workflows/keyframes";
+export type { ExportWorkflowInput, SendToTrackInput } from "./workflows/export";
+export const exportWorkflowId = (exportId: string): string => `export-${exportId}`;

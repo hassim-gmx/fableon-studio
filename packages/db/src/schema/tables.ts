@@ -671,6 +671,11 @@ export const exportJob = pgTable("export", {
     .notNull()
     .references(() => project.id, { onDelete: "cascade" }),
   status: exportStatusEnum("status").notNull().default("queued"),
+  /** What the export is doing or why it failed, in plain words. */
+  statusNote: text("status_note"),
+  sizeBytes: bigint("size_bytes", { mode: "number" }),
+  /** Files in the ZIP and anything left out (for example keyframes not approved yet). */
+  summaryJson: jsonb("summary_json"),
   objectKey: text("object_key"),
   manifestKey: text("manifest_key"),
   sha256: text("sha256"),

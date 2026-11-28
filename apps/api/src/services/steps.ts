@@ -129,6 +129,14 @@ export function deriveSteps(input: StepInputs): DerivedProgress {
           k.waiting > 0 ? `${k.waiting} waiting on you` : `${k.approved} of ${k.total} approved`,
       };
     }
+    // Export opens once there are keyframes; only approved ones go into the ZIP.
+    if (step === "export" && k && k.total > 0)
+      return {
+        step,
+        label,
+        state: "current",
+        meta: k.approved === k.total ? "Ready" : `${k.approved} of ${k.total} approved`,
+      };
     if (step === "animatic" && k && k.total > 0)
       return {
         step,

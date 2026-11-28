@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./text": "./src/text.ts"
+    "./text": "./src/text.ts",
+    "./report": "./src/report.ts",
+    "./zip": "./src/zip.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

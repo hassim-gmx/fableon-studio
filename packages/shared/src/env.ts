@@ -151,6 +151,8 @@ export const workerEnvSchema = z
     /** Base URL of the web app, for links in notifications the worker writes (run updates). */
     WEB_APP_URL: required(url).default("http://localhost:3000"),
     SLACK_WEBHOOK_URL: optional(url),
+    /** Signs hand-off webhooks to the voice and video tracks (HMAC-SHA256). */
+    TRACK_WEBHOOK_SECRET: optional(str),
   })
   .superRefine((env, ctx) => {
     coreRules(env, ctx);

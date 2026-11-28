@@ -65,6 +65,7 @@ const app = await buildApp({
   libraryLockQuality: env.LIBRARY_LOCK_QUALITY,
   corsOrigins: [env.WEB_APP_URL],
   webAppUrl: env.WEB_APP_URL,
+  allowHttpWebhooks: env.APP_ENV === "development",
   logLevel: env.LOG_LEVEL,
   trustProxy: env.APP_ENV !== "development",
   ...(env.SENTRY_DSN ? { reportError: (err: unknown) => Sentry.captureException(err) } : {}),

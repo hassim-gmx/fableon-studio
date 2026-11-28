@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { Resvg } from "@resvg/resvg-js";
 import satori from "satori";
 import sharp from "sharp";
@@ -10,36 +8,7 @@ import sharp from "sharp";
  * at zero model cost whenever one panel changes.
  */
 
-const require = createRequire(import.meta.url);
-const font = (file: string): Buffer =>
-  readFileSync(require.resolve(`@fontsource/instrument-sans/files/${file}`));
-
-let fonts:
-  { name: string; data: Buffer; weight: 400 | 600 | 700; style: "normal" | "italic" }[] | null =
-  null;
-function loadFonts() {
-  fonts ??= [
-    {
-      name: "Instrument Sans",
-      data: font("instrument-sans-latin-400-normal.woff"),
-      weight: 400,
-      style: "normal",
-    },
-    {
-      name: "Instrument Sans",
-      data: font("instrument-sans-latin-400-italic.woff"),
-      weight: 400,
-      style: "italic",
-    },
-    {
-      name: "Instrument Sans",
-      data: font("instrument-sans-latin-700-normal.woff"),
-      weight: 700,
-      style: "normal",
-    },
-  ];
-  return fonts;
-}
+import { loadFonts } from "./fonts";
 
 /** Grid by panel count (6.3): 4 = 2x2, 6 = 3x2, 7 to 9 = 3x3, 10 = 4x3. */
 export function boardGrid(count: number): { cols: number; rows: number } {
@@ -248,3 +217,5 @@ export {
   type TimelineShot,
 } from "./text";
 export { type Area as PatchArea, type Box, patchApply, patchBox, patchInput } from "./patch";
+export { type ReviewNotesInput, reviewNotesPdf } from "./review-pdf";
+export { ZipWriter } from "./zip";
