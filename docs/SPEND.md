@@ -24,9 +24,10 @@ Budget: $50 (hard stop at $45).
 | 28 Nov | Your storyboard runs, scenes 2 and 3 plus changes (Railway): 10 panels, 12 fixes, 3 area edits, 4 reviews | 29 | 186,643 | 24,389 | 20 | 1.4980 |
 | 28 Nov | Your last panel changes before approving the boards (Railway): patches, locates, fixes, reviews | 8 | 29,489 | 3,982 | 3 | 0.2031 |
 | 28 Nov | Keyframe run 1, S01 (Railway): 7 keyframes at standard quality, then stopped by a usage-tag bug before review | 7 | 53,222 | 3,528 | 7 | 0.5207 |
-| | **Total** | **238** | | | **132** | **7.5179** |
+| 28 Nov | Keyframe run 1, S01 resumed (Railway): S01_SH03 end frame, one fix, 2 scene reviews | 4 | 34,853 | 5,589 | 2 | 0.2039 |
+| | **Total** | **242** | | | **134** | **7.7218** |
 
-Remaining: about $42.48 of $50. Resuming the run reuses these 7 keyframes at no extra cost.
+Remaining: about $42.28 of $50.
 
 Note: panels cost about $0.064 each (up to 7 reference images per call), above the $0.045 estimate.
 
