@@ -1,4 +1,7 @@
 import {
+  emotionIntensity,
+  LEVEL_WORD,
+  maxLevelFor,
   panelEditPrompt,
   panelEditRefSlugs,
   panelPrompt,
@@ -22,7 +25,11 @@ import {
   PANEL_CHECK_LABELS,
   type PanelCheck,
   type PanelCheckResult,
+  deriveLessons,
+  lessonSubjects,
   panelPasses,
+  personLesson,
+  planFix,
   problemArea,
 } from "@storyforge/review";
 import {
@@ -33,6 +40,7 @@ import {
   sha256,
 } from "@storyforge/server-kit";
 import type { LibraryRef, PanelResult, StoryboardActivities } from "@storyforge/workflows";
+import { createLessons } from "./lessons";
 import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 
 export interface BoardDeps {
@@ -56,7 +64,9 @@ const REVIEW_SYSTEM = `You are a strict continuity supervisor reviewing storyboa
 For every panel listed under "Judge", grade each check pass, warn or fail against its shot spec and the references:
 needed (shows the shot's beat, not a near duplicate of a neighbour), characters (exactly the cast, nobody missing or extra),
 identity (faces and hair match the character references), wardrobe_props (clothes and signature props match), expression
-(matches the emotion and delivery), framing (framing, camera and angle as specified), location_time (right place and time
+(matches the emotion and delivery at the stated emotionStrength: a face stronger than stated, such as a grimace, bared
+teeth or a screaming mouth when the strength is subtle or clear, is warn, and far stronger is fail; a face too flat for
+the strength is warn; say "stronger than asked" or "weaker than asked" in the issue), framing (framing, camera and angle as specified), location_time (right place and time
 of day), continuity (consistent with neighbouring panels: props, hands, screen direction, light), technical (anatomy, no
 artefacts, 16:9), story_rules (the story rules hold), clean_frame (no text, letters, speech bubbles or watermarks).
 For each check give: verdict; issue: what exactly is wrong or missing, naming the person, object or part of the frame
@@ -76,6 +86,7 @@ continuity only; do not return results for them.`;
 
 export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
   const { db, redis, store, gateway } = deps;
+  const memory = createLessons(db);
 
   async function load(ref: LibraryRef) {
     return withTenant(db, ref.tenantId, async (tx) => {
@@ -137,17 +148,26 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
    */
   async function editContext(ref: LibraryRef, versionId: string) {
     return withTenant(db, ref.tenantId, async (tx) => {
-      const chain: { fixDelta: string | null; reviewId: string | null }[] = [];
+      const chain: { fixDelta: string | null; reviewId: string | null; failed: boolean }[] = [];
       let id: string | null = versionId;
       for (let depth = 0; id && depth < 8; depth++) {
-        const row: { parent: string | null; spec: unknown; reviewId: string | null } | undefined = (
+        const row:
+          | {
+              parent: string | null;
+              spec: unknown;
+              reviewId: string | null;
+              verdict: string | null;
+            }
+          | undefined = (
           await tx
             .select({
               parent: tables.panelVersion.parentVersionId,
               spec: tables.panelVersion.promptSpecJson,
               reviewId: tables.panelVersion.reviewId,
+              verdict: tables.review.verdict,
             })
             .from(tables.panelVersion)
+            .leftJoin(tables.review, eq(tables.review.id, tables.panelVersion.reviewId))
             .where(eq(tables.panelVersion.id, id))
             .limit(1)
         )[0];
@@ -155,6 +175,7 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
         chain.push({
           fixDelta: (row.spec as { fixDelta?: string | null } | null)?.fixDelta ?? null,
           reviewId: row.reviewId,
+          failed: row.verdict === "fail",
         });
         id = row.parent;
       }
@@ -173,12 +194,51 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
         keep: checks
           .filter(([, c]) => c.verdict === "pass")
           .map(([k]) => (PANEL_CHECK_LABELS as Partial<Record<string, string>>)[k] ?? k),
-        problems: checks.filter(([, c]) => c.verdict !== "pass").map(([, c]) => c.region ?? null),
+        checks: Object.fromEntries(checks),
+        /** Versions in a row (newest first) that failed review: two means escalate quality. */
+        failedVersions:
+          chain.findIndex((c) => !c.failed) === -1
+            ? chain.length
+            : chain.findIndex((c) => !c.failed),
         history: [
           ...new Set(chain.map((c) => c.fixDelta).filter((x): x is string => !!x)),
         ].reverse(),
       };
     });
+  }
+
+  /** The version number the next panel of this shot will get (also its cache variant). */
+  async function nextVersion(input: LibraryRef & { shotId: string }): Promise<number> {
+    const n = await withTenant(db, input.tenantId, (tx) =>
+      tx
+        .select({ v: sql<string>`coalesce(max(${tables.panelVersion.version}), 0)` })
+        .from(tables.panelVersion)
+        .where(eq(tables.panelVersion.shotId, input.shotId)),
+    );
+    return Number(n[0]?.v ?? 0) + 1;
+  }
+
+  /** The current panel of the shot before this one in the scene, for continuity. */
+  async function previousPanel(
+    ref: LibraryRef,
+    sceneId: string,
+    ordinal: number,
+  ): Promise<string | null> {
+    const row = (
+      await withTenant(db, ref.tenantId, (tx) =>
+        tx
+          .select({ key: tables.panelVersion.imageKey })
+          .from(tables.shot)
+          .innerJoin(
+            tables.panelVersion,
+            eq(tables.panelVersion.id, tables.shot.currentPanelVersionId),
+          )
+          .where(and(eq(tables.shot.sceneId, sceneId), sql`${tables.shot.ordinal} < ${ordinal}`))
+          .orderBy(desc(tables.shot.ordinal))
+          .limit(1),
+      )
+    )[0];
+    return row?.key ?? null;
   }
 
   return {
@@ -242,6 +302,7 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
         costUsd: number;
         spec: Record<string, unknown>;
         refRoles: string[];
+        quality?: "low" | "medium";
       }) =>
         withTenant(db, input.tenantId, async (tx) => {
           const n = await tx
@@ -258,7 +319,7 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
               imageKey: v.imageKey,
               width: v.width,
               height: v.height,
-              quality: "low",
+              quality: v.quality ?? "low",
               promptHash: v.requestHash,
               promptSpecJson: v.spec,
               inputRefs: { refs: v.refRoles, base: input.baseVersionId },
@@ -294,6 +355,77 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
       }
       // An edit copies Image 1 and changes one thing; a first draw composes from the references.
       const edit = baseVersion ? await editContext(input, baseVersion.id) : null;
+      // One redraw fixes every selected problem: whole-picture problems are drawn again, local
+      // ones are edited in one area, so a fix never needs a second round for the rest.
+      const plan = edit
+        ? planFix(edit.checks, input.fixChecks ?? (input.attempt > 1 ? "all" : null))
+        : null;
+      // A review that flagged checks without wording falls back to its own fix instruction.
+      if (plan?.fixes.length === 0 && input.fixDelta) plan.fixes.push(input.fixDelta);
+      const lessons = await memory.forSubjects(
+        input,
+        lessonSubjects({ code: shot.id, cast: shot.cast, framing: shot.framing }),
+      );
+      if (edit && !plan && input.fixDelta && input.attempt === 1) {
+        const l = personLesson(shot.id, input.fixDelta);
+        if (l) await memory.record(input, [l], "person", shot.id);
+      }
+      // A different cache key for every new version, so asking again never returns the same image.
+      const variant = await nextVersion(input);
+      const change = plan
+        ? plan.fixes.length > 1
+          ? plan.fixes.map((f, i) => `(${i + 1}) ${f}`).join(" ")
+          : (plan.fixes[0] ?? input.fixDelta)
+        : input.fixDelta;
+
+      if (plan?.mode === "redraw" && edit) {
+        const drawRefs: { key: string; role: string }[] = [];
+        for (const slug of panelRefSlugs(shot, new Set(locked.keys()))) {
+          const key = locked.get(slug);
+          if (key) drawRefs.push({ key, role: slug });
+        }
+        const prev = await previousPanel(input, shotRow.sceneId, shotRow.ordinal);
+        if (prev && drawRefs.length < 7) drawRefs.push({ key: prev, role: "previous" });
+        const prompt = panelPrompt(shot, bible, {
+          fixes: plan.fixes,
+          failures: plan.failures,
+          lessons,
+          hasPrevious: Boolean(prev),
+        });
+        // Two failed versions in a row: the cheap tier is not good enough for this shot.
+        const quality = edit.failedVersions >= 2 ? "medium" : "low";
+        const res = await gateway.image({
+          tenantId: input.tenantId,
+          projectId: input.projectId,
+          shotId: shot.id,
+          step: "panel redraw",
+          lane: "live",
+          attempt: input.attempt,
+          budget: { projectCapUsd: capUsd },
+          promptSpec: { prompt },
+          refs: drawRefs,
+          quality,
+          size: PANEL_SIZE,
+          variant,
+        });
+        return saveVersion({
+          imageKey: res.imageKey,
+          width: res.width ?? 1536,
+          height: res.height ?? 864,
+          requestHash: res.usage.requestHash,
+          costUsd: res.usage.costUsd,
+          spec: {
+            prompt,
+            refs: drawRefs,
+            fixDelta: change,
+            plan: plan.mode,
+            fixChecks: plan.checks,
+            area: null,
+          },
+          refRoles: drawRefs.map((r) => r.role),
+          quality,
+        });
+      }
       const slugs = edit
         ? panelEditRefSlugs(shot, new Set(locked.keys()))
         : panelRefSlugs(shot, new Set(locked.keys()));
@@ -340,8 +472,8 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
 
       // Limit the change to an area: the one the person dragged or picked, the reviewer's problem
       // regions for an automatic fix, or else a cheap call that finds where the change belongs.
-      let area = input.area ?? (edit && input.attempt > 1 ? problemArea(edit.problems) : null);
-      if (!area && edit && input.fixDelta && baseVersion) {
+      let area = input.area ?? (plan?.mode === "patch" ? plan.area : null);
+      if (!area && !plan && edit && input.fixDelta && baseVersion) {
         const found = await gateway.vision({
           tenantId: input.tenantId,
           projectId: input.projectId,
@@ -364,7 +496,7 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
 
       // Patch edit: only a crop around the area goes to the model, and its result is pasted back
       // in code, so nothing outside the area can change. Smaller images also cost less.
-      if (area && edit && input.fixDelta && baseVersion) {
+      if (area && edit && change && baseVersion) {
         const original = await store.get(baseVersion.key);
         if (original) {
           const patch = await patchInput(original, area);
@@ -374,12 +506,14 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
           await store.put(maskKey, patch.mask, "image/png");
           const patchRefs = [{ key: cropKey, role: "crop" }, ...refs.slice(1, 3)];
           const patchPrompt = panelEditPrompt(shot, bible, {
-            change: input.fixDelta,
+            change,
             keep: edit.keep,
             history: edit.history,
             masked: true,
             refCount: patchRefs.length - 1,
             crop: true,
+            failures: plan?.failures ?? [],
+            lessons,
           });
           const pres = await gateway.image({
             tenantId: input.tenantId,
@@ -394,7 +528,7 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
             mask: { key: maskKey },
             quality: "low",
             size: patch.size,
-            variant: input.attempt,
+            variant,
           });
           const edited = await store.get(pres.imageKey);
           if (!edited) throw new Error("The edited patch was not saved");
@@ -411,7 +545,9 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
             spec: {
               prompt: patchPrompt,
               refs: patchRefs,
-              fixDelta: input.fixDelta,
+              fixDelta: change,
+              plan: plan?.mode ?? null,
+              fixChecks: plan?.checks ?? null,
               area,
               patch: patch.box,
               size: patch.size,
@@ -434,15 +570,17 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
       }
 
       const prompt =
-        edit && input.fixDelta
+        edit && change
           ? panelEditPrompt(shot, bible, {
-              change: input.fixDelta,
+              change,
               keep: edit.keep,
               history: edit.history,
               masked: Boolean(mask),
               refCount: refs.length - 1,
+              failures: plan?.failures ?? [],
+              lessons,
             })
-          : panelPrompt(shot, bible, { fixDelta: input.fixDelta, hasPrevious });
+          : panelPrompt(shot, bible, { fixDelta: input.fixDelta, hasPrevious, lessons });
       const res = await gateway.image({
         tenantId: input.tenantId,
         projectId: input.projectId,
@@ -456,7 +594,7 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
         ...(mask ? { mask } : {}),
         quality: "low",
         size: PANEL_SIZE,
-        variant: input.attempt,
+        variant,
       });
       return saveVersion({
         imageKey: res.imageKey,
@@ -467,7 +605,9 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
         spec: {
           prompt,
           refs,
-          fixDelta: input.fixDelta,
+          fixDelta: change,
+          plan: plan?.mode ?? null,
+          fixChecks: plan?.checks ?? null,
           area: mask ? area : null,
           autoArea: Boolean(mask && !input.area),
         },
@@ -502,8 +642,16 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
         if (!v?.imageKey) continue;
         images.push({ key: v.imageKey, detail: judged.has(s.id) ? "high" : "low" });
         const spec = bible.get(`shots/${s.code}`) as ShotFile;
+        const strength = emotionIntensity(spec, { maxLevel: maxLevelFor(bible) });
+        const watch = judged.has(s.id)
+          ? await memory.forSubjects(
+              input,
+              lessonSubjects({ code: spec.id, cast: spec.cast, framing: spec.framing }),
+              4,
+            )
+          : [];
         labels.push(
-          `Image ${images.length}: ${judged.has(s.id) ? "Judge" : "Context"} ${s.code} ${JSON.stringify({ framing: spec.framing, camera: spec.camera, angle: spec.angle, cast: spec.cast, location: spec.location, timeOfDay: spec.timeOfDay, action: spec.action, emotion: spec.emotion, dialogue: spec.dialogue, faces: spec.faces })}`,
+          `Image ${images.length}: ${judged.has(s.id) ? "Judge" : "Context"} ${s.code} ${JSON.stringify({ framing: spec.framing, camera: spec.camera, angle: spec.angle, cast: spec.cast, location: spec.location, timeOfDay: spec.timeOfDay, action: spec.action, emotion: spec.emotion, emotionStrength: `${strength.level} of 5 (${LEVEL_WORD[strength.level]}${strength.theatrical ? ", pretending" : ""})`, dialogue: spec.dialogue, faces: spec.faces })}${watch.length ? ` Known problems to check closely: ${watch.join("; ")}.` : ""}`,
         );
       }
       // Memory for edits: show the earlier version, the change that was asked for and what had
@@ -597,6 +745,22 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
           });
         }
       });
+      // Remember what went wrong, so later panels and keyframes of the same subjects avoid it.
+      for (const s of shots.filter((x) => judged.has(x.id))) {
+        const p = r.json.panels.find((x) => x.shotId === s.code);
+        const spec = bible.get(`shots/${s.code}`) as ShotFile | undefined;
+        if (!p || !spec) continue;
+        const cast = spec.cast.map((slug) => ({
+          slug,
+          name: (bible.get(`characters/${slug}`) as { name?: string } | undefined)?.name ?? slug,
+        }));
+        await memory.record(
+          input,
+          deriveLessons(p.checks, { cast, framing: spec.framing }),
+          "review",
+          s.code,
+        );
+      }
       // A panel the reviewer skipped is treated as needing a person, never as passed.
       for (const s of shots.filter(
         (x) => judged.has(x.id) && !out.some((o) => o.shotId === x.id),

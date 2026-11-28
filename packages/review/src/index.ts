@@ -184,3 +184,139 @@ export const locateChange = z.object({
   wholeFrame: z.boolean(),
 });
 export type LocateChange = z.infer<typeof locateChange>;
+
+// ---------------------------------------------------------------------------------------------
+// Fixing: one redraw fixes every selected problem, using the cheapest edit that can fix them.
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Checks that are about the whole picture (what is in it, where the camera is, the place). An edit
+ * keeps Image 1's composition, so these can only be fixed by drawing the panel again.
+ */
+export const GLOBAL_CHECKS: readonly PanelCheck[] = [
+  "needed",
+  "characters",
+  "framing",
+  "location_time",
+  "story_rules",
+];
+
+export interface FixPlan {
+  /** redraw: draw again from the references; patch: edit one area; edit: touch up the whole frame. */
+  mode: "redraw" | "patch" | "edit";
+  /** Every change to make, one instruction per selected problem. */
+  fixes: string[];
+  /** What is wrong now, so the next version does not repeat it. */
+  failures: string[];
+  /** Plain names of what already passed and must stay right. */
+  keep: string[];
+  /** The one area to edit (patch mode). */
+  area: Region | null;
+  /** The selected checks. */
+  checks: PanelCheck[];
+}
+
+/**
+ * Plan the fix for the selected checks ("all" = every failed or warned check). Null when nothing
+ * is selected, so the caller draws a plain change instead.
+ */
+export function planFix(
+  checks: Partial<Record<string, PanelCheckResult>>,
+  which: "all" | readonly string[] | null | undefined,
+): FixPlan | null {
+  if (!which) return null;
+  const known = PANEL_CHECKS.filter((c) => checks[c]);
+  const picked = known.filter(
+    (c) => checks[c]?.verdict !== "pass" && (which === "all" || which.includes(c)),
+  );
+  if (picked.length === 0) return null;
+  const fixes = [
+    ...new Set(
+      picked.map((c) => firstText(checks[c]?.fix, checks[c]?.issue)).filter((f) => f.length > 0),
+    ),
+  ];
+  const failures = [
+    ...new Set(
+      picked
+        .map((c) => {
+          const issue = checks[c]?.issue.trim();
+          return issue ? `${PANEL_CHECK_LABELS[c]}: ${issue}` : "";
+        })
+        .filter((f) => f.length > 0),
+    ),
+  ];
+  const keep = known.filter((c) => checks[c]?.verdict === "pass").map((c) => PANEL_CHECK_LABELS[c]);
+  const base = { fixes, failures, keep, checks: picked };
+  if (picked.some((c) => GLOBAL_CHECKS.includes(c))) return { ...base, mode: "redraw", area: null };
+  const area = problemArea(picked.map((c) => checks[c]?.region ?? null));
+  return area ? { ...base, mode: "patch", area } : { ...base, mode: "edit", area: null };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Lessons: corrections remembered across shots, so the same mistake is not made again.
+// ---------------------------------------------------------------------------------------------
+
+export interface Lesson {
+  /** Who or what it is about: a character slug, "framing:close-up", "shot:S01_SH03" or "film". */
+  subject: string;
+  check: string;
+  text: string;
+}
+
+const PER_CHARACTER: readonly string[] = ["identity", "wardrobe_props", "expression", "technical"];
+
+/** A short, stable framing key ("Medium close-up" -> "framing:medium-close-up"). */
+export function framingKey(framing: string): string {
+  return `framing:${framing
+    .toLowerCase()
+    .replace(/[^a-z]+/g, "-")
+    .replace(/^-|-$/g, "")}`;
+}
+
+/**
+ * Lessons from one review of one image. Failed hard checks and warned soft checks become lessons;
+ * a character check is filed under the characters it names (or the whole cast when it names none).
+ */
+export function deriveLessons(
+  checks: Partial<Record<string, PanelCheckResult>>,
+  shot: { cast: { slug: string; name: string }[]; framing: string },
+): Lesson[] {
+  const out: Lesson[] = [];
+  for (const c of PANEL_CHECKS) {
+    const r = checks[c];
+    if (!r || r.verdict === "pass") continue;
+    if (r.verdict === "warn" && !SOFT_CHECKS.includes(c)) continue;
+    const text = clip(firstText(r.fix, r.issue));
+    if (!text) continue;
+    if (PER_CHARACTER.includes(c) && shot.cast.length) {
+      const said = `${r.issue} ${r.fix ?? ""}`.toLowerCase();
+      const named = shot.cast.filter((m) => said.includes(m.name.toLowerCase()));
+      for (const m of named.length ? named : shot.cast)
+        out.push({ subject: m.slug, check: c, text });
+    } else if (c === "framing") out.push({ subject: framingKey(shot.framing), check: c, text });
+    else if (c === "story_rules" || c === "clean_frame")
+      out.push({ subject: "film", check: c, text });
+  }
+  return out;
+}
+
+/** A person's change to one shot, remembered for that shot's later panels and keyframes. */
+export function personLesson(shotCode: string, change: string): Lesson | null {
+  const text = clip(change.trim());
+  return text.length >= 4 ? { subject: `shot:${shotCode}`, check: "person", text } : null;
+}
+
+/** Subjects whose lessons apply to a shot. */
+export function lessonSubjects(shot: { code: string; cast: string[]; framing: string }): string[] {
+  return [...shot.cast, framingKey(shot.framing), `shot:${shot.code}`, "film"];
+}
+
+/** The first non-empty text, trimmed ("" when none). */
+function firstText(...xs: (string | null | undefined)[]): string {
+  return xs.map((x) => x?.trim() ?? "").find((x) => x.length > 0) ?? "";
+}
+
+function clip(s: string): string {
+  const t = s.replace(/\s+/g, " ").replace(/\.$/, "");
+  return t.length > 200 ? `${t.slice(0, 197)}...` : t;
+}

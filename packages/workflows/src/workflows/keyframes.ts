@@ -145,6 +145,7 @@ export async function keyframeRunWorkflow(input: KeyframeRunInput): Promise<void
             attempt,
             fixDelta: fix?.fixDelta ?? null,
             baseKeyframeId: fix?.keyframeId ?? null,
+            fixChecks: fix ? "all" : null,
             startKeyframeId:
               item.slot === "end"
                 ? (ids.get(key({ shotId: item.shotId, slot: "start" })) ?? null)
@@ -284,6 +285,8 @@ export interface KeyframeRedrawInput {
   comment: string;
   area: { x: number; y: number; w: number; h: number } | null;
   rowAttempt: number;
+  /** Review checks to fix together ("all" = every failed or warned one). */
+  fixChecks?: "all" | string[] | null;
 }
 
 /**
@@ -308,6 +311,7 @@ export async function keyframeRedrawWorkflow(input: KeyframeRedrawInput): Promis
       startKeyframeId: null,
       area: input.area,
       human: true,
+      fixChecks: input.fixChecks ?? null,
     });
     await vision.keyframeReview({ ...ref, sceneId: input.sceneId, keyframeIds: [id], attempt: 1 });
     await text.runEvent({

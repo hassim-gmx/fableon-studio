@@ -26,9 +26,10 @@ Budget: $50 (hard stop at $45).
 | 28 Nov | Keyframe run 1, S01 (Railway): 7 keyframes at standard quality, then stopped by a usage-tag bug before review | 7 | 53,222 | 3,528 | 7 | 0.5207 |
 | 28 Nov | Keyframe run 1, S01 resumed (Railway): S01_SH03 end frame, one fix, 2 scene reviews | 4 | 34,853 | 5,589 | 2 | 0.2039 |
 | 28 Nov | Keyframe run 1, S02 and S03 (Railway): 11 keyframes and fixes, reviews | 15 | 117,654 | 14,319 | 11 | 0.9324 |
-| | **Total** | **257** | | | **145** | **8.6542** |
+| 29 Nov | Redraw verification (`pnpm verify:redraw`, Railway): 5 panel redraws, 5 reviews | 10 | 62,536 | 7,846 | 5 | 0.4684 |
+| | **Total** | **267** | | | **150** | **9.1226** |
 
-Remaining: about $41.35 of $50. Keyframe run 1 in total: 29 calls, $1.8685 (estimate $1.98), 19 keyframes: 16 passed, 3 need a person.
+Remaining: about $40.96 of $50 (ledger). Keyframe run 1 in total: 29 calls, $1.8685 (estimate $1.98), 19 keyframes: 16 passed, 3 need a person.
 
 Note: panels cost about $0.064 each (up to 7 reference images per call), above the $0.045 estimate.
 

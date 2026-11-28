@@ -7,6 +7,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CommentsPane, useTargetComments } from "../../../../../../components/comments";
+import { LessonsCard } from "../../../../../../components/lessons";
 import { ImageViewer, type ViewerItem } from "../../../../../../components/image-viewer";
 import { usd } from "../../../../../../lib/format";
 import {
@@ -18,6 +19,7 @@ import {
   useApprovePanel,
   useBoards,
   useChangePanel,
+  type FixChecks,
   useCreateThread,
   useThreads,
   useRevertPanel,
@@ -49,6 +51,17 @@ const CHECK_LABEL: Record<string, string> = {
   story_rules: "Story rules",
   clean_frame: "No text in the image",
 };
+
+/** Who a new rule can be for: the whole film, each character, each shot. */
+function lessonSubjectOptions(scenes: SceneBoard[]): { value: string; label: string }[] {
+  const panels = scenes.flatMap((s) => s.panels);
+  const cast = [...new Set(panels.flatMap((x) => x.cast))].sort();
+  return [
+    { value: "film", label: "Whole film" },
+    ...cast.map((c) => ({ value: c, label: c.replace(/-/g, " ") })),
+    ...panels.map((x) => ({ value: `shot:${x.code}`, label: `Shot ${x.code}` })),
+  ];
+}
 
 /** Same grid as the composed board PNG (KICKOFF 6.3). */
 function cols(n: number): number {
@@ -257,6 +270,8 @@ export function BoardsStep({ p }: { p: ProjectDetailDto }) {
           ) : null}
         </div>
       ) : null}
+
+      <LessonsCard projectId={p.id} canEdit={v.canEdit} subjects={lessonSubjectOptions(v.scenes)} />
 
       <div className="tabs" role="tablist">
         {v.scenes.map((s) => {
@@ -483,6 +498,8 @@ function PanelEditor({
   const [comment, setComment] = useState("");
   // The area a picked fix is limited to (the reviewer's region); null redraws the whole panel.
   const [fixArea, setFixArea] = useState<Area | null>(null);
+  // Review checks the redraw must fix together, set by "Fix all" or a check\'s own fix.
+  const [fixChecks, setFixChecks] = useState<FixChecks>(null);
   const [hoverArea, setHoverArea] = useState<Area | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const createThread = useCreateThread(projectId);
@@ -498,14 +515,16 @@ function PanelEditor({
   // Start each panel with an empty change box.
   useEffect(() => {
     setComment("");
+    setFixChecks(null);
     setFixArea(null);
     setHoverArea(null);
     setConfirmPanel(false);
   }, [index]);
   const activeArea = comments.threads.find(({ t }) => t.id === activeThread)?.t.area ?? null;
-  const use = (text: string, area: Area | null) => {
+  const use = (text: string, area: Area | null, checks: FixChecks = null) => {
     setComment(text);
     setFixArea(area);
+    setFixChecks(checks);
     input.current?.focus();
   };
   const panel = scene.panels[index];
@@ -689,7 +708,7 @@ function PanelEditor({
                                       className="btn ghost sm"
                                       type="button"
                                       style={{ marginTop: 6 }}
-                                      onClick={() => c.fix && use(c.fix, c.region)}
+                                      onClick={() => c.fix && use(c.fix, c.region, [c.name])}
                                     >
                                       Use this change
                                     </button>
@@ -717,11 +736,14 @@ function PanelEditor({
                         sceneId: scene.sceneId,
                         shotId: panel.shotId,
                         comment: comment.trim(),
-                        area: fixArea,
+                        // With checks picked, the redraw chooses the area (or a full redraw).
+                        area: fixChecks ? null : fixArea,
+                        fixChecks,
                       },
                       {
                         onSuccess: () => {
                           setComment("");
+                          setFixChecks(null);
                           setFixArea(null);
                         },
                       },
@@ -743,7 +765,9 @@ function PanelEditor({
                             className={`chip suggest ${comment === sg ? "on" : ""}`}
                             disabled={busy}
                             title={sg}
-                            onClick={() => use(sg, i === 0 ? (cv.review?.fixArea ?? null) : null)}
+                            onClick={() =>
+                              i === 0 ? use(sg, cv.review?.fixArea ?? null, "all") : use(sg, null)
+                            }
                           >
                             {i === 0 ? <Sparkles size={12} aria-hidden /> : null}
                             {i === 0 ? <b>Fix all:</b> : null} {sg}
@@ -761,10 +785,23 @@ function PanelEditor({
                     disabled={busy}
                     onChange={(e) => {
                       setComment(e.target.value);
+                      // A typed change is the person's own words: no longer a picked fix.
+                      setFixChecks(null);
                       if (!e.target.value.trim()) setFixArea(null);
                     }}
                   />
-                  {fixArea ? (
+                  {fixChecks ? (
+                    <div className="area-hint">
+                      <span>
+                        {fixChecks === "all"
+                          ? "One redraw fixes every problem the review found."
+                          : "One redraw fixes this problem."}{" "}
+                        Problems with the whole picture are drawn again; small ones are fixed in
+                        place.
+                      </span>
+                    </div>
+                  ) : null}
+                  {fixArea && !fixChecks ? (
                     <div className="area-hint">
                       <span>
                         Only the marked area will change. The rest of the panel stays as it is.
@@ -902,6 +939,21 @@ function PanelEditor({
               <dd>{panel.caption.line}</dd>
               <dt>Cast</dt>
               <dd>{panel.cast.join(", ") || "None"}</dd>
+              {panel.emotion ? (
+                <>
+                  <dt>Emotion</dt>
+                  <dd>
+                    {panel.emotion}
+                    {panel.strength ? (
+                      <span className="tiny muted" title={panel.strength.reason}>
+                        {" "}
+                        · strength {panel.strength.level} of 5 ({panel.strength.word}
+                        {panel.strength.theatrical ? ", pretending" : ""})
+                      </span>
+                    ) : null}
+                  </dd>
+                </>
+              ) : null}
               <dt>Location</dt>
               <dd>{panel.location}</dd>
               {cv ? (

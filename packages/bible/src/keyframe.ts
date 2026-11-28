@@ -9,8 +9,13 @@ import { panelPrompt } from "./panel";
 
 export type Slot = "start" | "end";
 
-export function keyframePrompt(shot: ShotFile, bible: Map<string, unknown>, slot: Slot): string {
-  const base = panelPrompt(shot, bible).replace(
+export function keyframePrompt(
+  shot: ShotFile,
+  bible: Map<string, unknown>,
+  slot: Slot,
+  opts: { fixes?: string[]; failures?: string[]; lessons?: string[] } = {},
+): string {
+  const base = panelPrompt(shot, bible, opts).replace(
     "Cinematic 16:9 storyboard panel.",
     "Cinematic 16:9 keyframe of the finished film: clean, detailed, final quality.",
   );

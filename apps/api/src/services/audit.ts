@@ -18,7 +18,9 @@ export type AuditAction =
   | "run.started"
   | "run.finished"
   | "run.stopped"
-  | "export.ready";
+  | "export.ready"
+  | "lesson.added"
+  | "lesson.removed";
 
 type Detail = Record<string, unknown>;
 const str = (d: Detail, k: string) => (typeof d[k] === "string" ? d[k] : "");
@@ -47,6 +49,8 @@ const TEXT: Record<AuditAction, (d: Detail) => string> = {
   "run.finished": (d) => `finished the keyframe run${str(d, "note") ? `: ${str(d, "note")}` : ""}`,
   "run.stopped": (d) => `stopped the keyframe run${str(d, "note") ? `: ${str(d, "note")}` : ""}`,
   "export.ready": (d) => `built an export (${plural(num(d, "files"), "file", "files")})`,
+  "lesson.added": () => "taught the AI a new rule",
+  "lesson.removed": () => "removed a rule the AI had learned",
 };
 
 /** Actions shown in "Recent activity". Run monitor lines and other internal rows stay out. */

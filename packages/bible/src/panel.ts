@@ -1,4 +1,6 @@
 import type { CharacterFile, ShotFile } from "./bible";
+import { intensityLine } from "./emotion";
+import { framingRule } from "./framing";
 import { STYLE_SLUG } from "./library";
 import { slugOf } from "./plan";
 
@@ -29,7 +31,17 @@ export const MAX_PANEL_REFS = 6;
 export function panelPrompt(
   shot: ShotFile,
   bible: Map<string, unknown>,
-  opts: { fixDelta?: string | null; continuityNote?: string | null; hasPrevious?: boolean } = {},
+  opts: {
+    fixDelta?: string | null;
+    continuityNote?: string | null;
+    hasPrevious?: boolean;
+    /** Every fix to make in this draw (a whole-picture redraw fixes all of them at once). */
+    fixes?: string[];
+    /** Why the version being replaced failed, so this draw does not repeat it. */
+    failures?: string[];
+    /** Lessons from earlier corrections in this project, for the subjects in this shot. */
+    lessons?: string[];
+  } = {},
 ): string {
   const style = bible.get("style") as StyleJson | undefined;
   const loc = bible.get(`locations/${shot.location}`) as LocationJson | undefined;
@@ -67,14 +79,45 @@ export function panelPrompt(
       : "[CAST] No characters in frame.",
     `[ACTION] ${shot.action}`,
     faces.length ? `[FACE] ${faces.join(" | ")}` : "",
-    `[CAMERA] ${shot.framing}, ${shot.camera}${shot.angle ? `, ${shot.angle}` : ""}; keep the main action inside the centre 16:9 safe area.`,
+    cast.length ? intensityLine(shot, { maxLevel: maxLevelFor(bible) }) : "",
+    `[CAMERA] ${shot.framing}, ${shot.camera}${shot.angle ? `, ${shot.angle}` : ""}. ${framingRule(shot.framing)} Keep the main action inside the centre 16:9 safe area.`,
     relevant.length || opts.continuityNote || opts.hasPrevious
       ? `[CONTINUITY] ${[...relevant.map((e) => `${e.subject}: ${e.state}`), opts.continuityNote ?? "", opts.hasPrevious ? "Keep wardrobe, props and screen direction consistent with the attached earlier panel." : ""].filter(Boolean).join("; ")}`
       : "",
-    "[NEVER] No text, letters, captions, speech bubbles or watermarks. No extra named characters. Do not change faces, hair or clothing from the references. The wolf is natural, never monstrous; nobody is harmed.",
-    opts.fixDelta ? `[FIX] ${opts.fixDelta}` : "",
+    opts.lessons?.length
+      ? `[LEARNED] From earlier corrections in this project: ${opts.lessons.join("; ")}.`
+      : "",
+    `[NEVER] No text, letters, captions, speech bubbles or watermarks. No extra named characters. Do not change faces, hair or clothing from the references. No exaggerated grimaces, bared teeth or horror faces. ${storyRules(bible)}`,
+    opts.failures?.length
+      ? `[AVOID] The previous version failed review because: ${opts.failures.join("; ")}. Do not repeat these.`
+      : "",
+    opts.fixes?.length
+      ? `[FIX] Make every one of these changes: ${opts.fixes.map((f, i) => `(${i + 1}) ${f}`).join(" ")}`
+      : opts.fixDelta
+        ? `[FIX] ${opts.fixDelta}`
+        : "",
   ];
   return lines.filter(Boolean).join("\n");
+}
+
+/** The film's own story rules (hard and expression rules) as a prompt sentence. */
+function storyRules(bible: Map<string, unknown>): string {
+  const rules = (
+    (bible.get("film") as { storyRules?: { rule: string; kind: string }[] } | undefined)
+      ?.storyRules ?? []
+  )
+    .filter((r) => r.kind === "hard" || r.kind === "expression")
+    .map((r) => r.rule.replace(/\.$/, ""));
+  return rules.length
+    ? `${rules.join(". ")}.`
+    : "The wolf is natural, never monstrous; nobody is harmed.";
+}
+
+/** A story rule may allow peak emotion; otherwise a family film tops out at 4 of 5. */
+export function maxLevelFor(bible: Map<string, unknown>): number {
+  const rules =
+    (bible.get("film") as { storyRules?: { rule: string }[] } | undefined)?.storyRules ?? [];
+  return rules.some((r) => /peak emotion|full intensity|horror/i.test(r.rule)) ? 5 : 4;
 }
 
 /**
@@ -118,6 +161,10 @@ export function panelEditPrompt(
     refCount: number;
     /** True when Image 1 is a close crop of the panel (a patch edit). */
     crop?: boolean;
+    /** Why the version being edited failed, so the edit does not repeat it. */
+    failures?: string[];
+    /** Lessons from earlier corrections in this project. */
+    lessons?: string[];
   },
 ): string {
   const cast = shot.cast
@@ -137,6 +184,10 @@ export function panelEditPrompt(
       : "",
     opts.history.length
       ? `[EARLIER FIXES] These were fixed in earlier versions and must stay fixed: ${opts.history.join("; ")}.`
+      : "",
+    opts.failures?.length ? `[WRONG NOW] ${opts.failures.join("; ")}.` : "",
+    opts.lessons?.length
+      ? `[LEARNED] From earlier corrections in this project: ${opts.lessons.join("; ")}.`
       : "",
     cast.length
       ? `[WHO] ${cast.map((c) => (c.kind === "extra" ? c.name.toLowerCase() : c.name)).join(", ")}. Keep each one exactly as drawn in Image 1.`

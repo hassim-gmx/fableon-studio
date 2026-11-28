@@ -73,8 +73,11 @@ const EARLIER = [
 ];
 
 const rows: (Row & { source: string })[] = [];
+const failed: string[] = [];
 for (const s of sources) {
-  const client = new pg.Client({ connectionString: s.url, connectionTimeoutMillis: 20_000 });
+  const client = new pg.Client({ connectionString: s.url, connectionTimeoutMillis: 45_000 });
+  // A connection the proxy drops must not crash the script before it can report.
+  client.on("error", () => undefined);
   try {
     await client.connect();
     const res = await client.query<Row>(
@@ -85,10 +88,15 @@ for (const s of sources) {
     rows.push(...res.rows.map((r) => ({ ...r, source: s.name })));
   } catch (err) {
     console.error(`Could not read ${s.name}: ${(err as Error).message}`);
-    process.exitCode = 1;
+    failed.push(s.name);
   } finally {
     await client.end().catch(() => undefined);
   }
+}
+// Never overwrite the sheet with part of the ledger.
+if (failed.length) {
+  console.error(`Not writing usage-log_example.xlsx: ${failed.join(", ")} could not be read.`);
+  process.exit(1);
 }
 
 const wb = new ExcelJS.Workbook();

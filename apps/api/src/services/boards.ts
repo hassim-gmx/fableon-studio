@@ -1,3 +1,4 @@
+import { emotionIntensity, LEVEL_WORD } from "@storyforge/bible";
 import { captionLine, shortAction } from "@storyforge/compose/text";
 import { type Database, tables, withTenant } from "@storyforge/db";
 import { Pricing } from "@storyforge/gateway/pricing";
@@ -82,6 +83,9 @@ export interface PanelView {
   caption: { action: string; line: string };
   cast: string[];
   location: string;
+  /** The planner's emotion and the strength prompts and reviews ask for (1 to 5). */
+  emotion: string | null;
+  strength: { level: number; word: string; theatrical: boolean; reason: string } | null;
   currentVersionId: string | null;
   versions: PanelVersionView[];
 }
@@ -241,7 +245,13 @@ export async function getBoards(
             : null,
         });
       }
-      const dialogue = sh.dialogue as { speaker: string; line: string } | null;
+      const dialogue = sh.dialogue as { speaker: string; line: string; delivery?: string } | null;
+      const strength = sh.emotion
+        ? emotionIntensity({
+            emotion: sh.emotion,
+            dialogue: dialogue ? { delivery: dialogue.delivery ?? "" } : null,
+          })
+        : null;
       panels.push({
         shotId: sh.id,
         code: sh.code,
@@ -253,6 +263,8 @@ export async function getBoards(
         caption: { action: shortAction(sh.action), line: captionLine(dialogue, sh.sound ?? "") },
         cast: sh.castSlugs,
         location: sh.locationSlug,
+        emotion: sh.emotion,
+        strength: strength ? { ...strength, word: LEVEL_WORD[strength.level] } : null,
         currentVersionId: sh.currentPanelVersionId,
         versions,
       });
@@ -440,7 +452,11 @@ export async function changePanel(
   projectId: string,
   sceneId: string,
   shotId: string,
-  change: { comment: string; area: { x: number; y: number; w: number; h: number } | null },
+  change: {
+    comment: string;
+    area: { x: number; y: number; w: number; h: number } | null;
+    fixChecks?: "all" | string[] | null;
+  },
 ): Promise<void> {
   await sceneForWrite(db, principal, projectId, sceneId);
   await shotInScene(db, principal, sceneId, shotId);

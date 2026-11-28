@@ -30,6 +30,21 @@ export function createDb(connectionString: string, opts: CreateDbOptions = {}): 
     connectionTimeoutMillis: opts.connectTimeoutMs ?? 20_000,
     application_name: opts.applicationName ?? "storyforge",
     statement_timeout: opts.statementTimeoutMs ?? 15_000,
+    // TCP proxies (Railway, PgBouncer, load balancers) drop silent connections; keepalives stop
+    // idle pool connections from being cut in the first place.
+    keepAlive: true,
+  });
+  // An idle connection the server or a proxy closes emits "error" on the pool. Without a handler
+  // Node treats it as unhandled and the whole process exits. pg drops the dead client and the next
+  // query opens a new one, so a warning is all that is needed.
+  const warn = (err: Error) =>
+    process.emitWarning(`Database connection closed: ${err.message}`, "PgPoolWarning");
+  pool.on("error", warn);
+  // A connection can also be closed while it is checked out, between two queries of a
+  // transaction. The pool only listens while a connection is idle, so every connection gets its
+  // own listener; the open query (if any) still fails, and the pool discards the broken connection.
+  pool.on("connect", (client) => {
+    client.on("error", warn);
   });
   const db = drizzle(pool, { schema, casing: "snake_case" });
   return { db, pool, close: () => pool.end() };

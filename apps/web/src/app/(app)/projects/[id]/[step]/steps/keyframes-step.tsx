@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CommentsPane, useTargetComments } from "../../../../../../components/comments";
+import { LessonsCard } from "../../../../../../components/lessons";
 import { ImageViewer, type ViewerItem } from "../../../../../../components/image-viewer";
 import { CHECK_LABEL, ReviewChecks } from "../../../../../../components/review-checks";
 import { usd } from "../../../../../../lib/format";
@@ -18,6 +19,7 @@ import {
   useCreateThread,
   useKeyframes,
   useRedrawKeyframe,
+  type FixChecks,
 } from "../../../../../../lib/queries";
 
 const STATUS: Record<string, { label: string; tone: string }> = {
@@ -101,6 +103,20 @@ export function KeyframesStep({ p }: { p: ProjectDetailDto }) {
             Plan the keyframe run
           </Link>
         </div>
+      ) : null}
+
+      {v.scenes.length ? (
+        <LessonsCard
+          projectId={p.id}
+          canEdit={v.canEdit}
+          subjects={[
+            { value: "film", label: "Whole film" },
+            ...[...new Set(v.scenes.flatMap((s) => s.items.map((i) => i.code)))].map((c) => ({
+              value: `shot:${c}`,
+              label: `Shot ${c}`,
+            })),
+          ]}
+        />
       ) : null}
 
       {v.scenes.map((s, si) => (
@@ -215,12 +231,15 @@ function KeyframeEditor({
   const [confirm, setConfirm] = useState(false);
   const [comment, setComment] = useState("");
   const [fixArea, setFixArea] = useState<Area | null>(null);
+  // Review checks the redraw must fix together, set by "Fix all" or a check\'s own fix.
+  const [fixChecks, setFixChecks] = useState<FixChecks>(null);
   const [hover, setHover] = useState<Area | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const item = scene.items[index];
   const comments = useTargetComments(projectId, "keyframe", item?.shotId ?? null);
   useEffect(() => {
     setComment("");
+    setFixChecks(null);
     setFixArea(null);
     setHover(null);
     setConfirm(false);
@@ -229,9 +248,10 @@ function KeyframeEditor({
   const k = item.current;
   const busy = ["generating", "in_review"].includes(item.status);
   const canFix = view.canEdit && !busy;
-  const use = (text: string, area: Area | null) => {
+  const use = (text: string, area: Area | null, checks: FixChecks = null) => {
     setComment(text);
     setFixArea(area);
+    setFixChecks(checks);
     setTab("review");
     input.current?.focus();
   };
@@ -365,7 +385,7 @@ function KeyframeEditor({
                   <ReviewChecks
                     checks={k.review.checks}
                     canFix={canFix}
-                    onUse={use}
+                    onUse={(fix, region, check) => use(fix, region, [check])}
                     onHover={setHover}
                   />
                 </>
@@ -379,10 +399,16 @@ function KeyframeEditor({
                   onSubmit={(e) => {
                     e.preventDefault();
                     redraw.mutate(
-                      { keyframeId: k.id, comment: comment.trim(), area: fixArea },
+                      {
+                        keyframeId: k.id,
+                        comment: comment.trim(),
+                        area: fixChecks ? null : fixArea,
+                        fixChecks,
+                      },
                       {
                         onSuccess: () => {
                           setComment("");
+                          setFixChecks(null);
                           setFixArea(null);
                         },
                       },
@@ -402,7 +428,9 @@ function KeyframeEditor({
                           type="button"
                           className={`chip suggest ${comment === sg ? "on" : ""}`}
                           disabled={busy}
-                          onClick={() => use(sg, i === 0 ? (k.review?.fixArea ?? null) : null)}
+                          onClick={() =>
+                            i === 0 ? use(sg, k.review?.fixArea ?? null, "all") : use(sg, null)
+                          }
                         >
                           {i === 0 ? <Sparkles size={12} aria-hidden /> : null}
                           {i === 0 ? <b>Fix all:</b> : null} {sg}
@@ -419,10 +447,23 @@ function KeyframeEditor({
                     disabled={busy}
                     onChange={(e) => {
                       setComment(e.target.value);
+                      // A typed change is the person's own words: no longer a picked fix.
+                      setFixChecks(null);
                       if (!e.target.value.trim()) setFixArea(null);
                     }}
                   />
-                  {fixArea ? (
+                  {fixChecks ? (
+                    <div className="area-hint">
+                      <span>
+                        {fixChecks === "all"
+                          ? "One redraw fixes every problem the review found."
+                          : "One redraw fixes this problem."}{" "}
+                        Problems with the whole picture are drawn again; small ones are fixed in
+                        place.
+                      </span>
+                    </div>
+                  ) : null}
+                  {fixArea && !fixChecks ? (
                     <div className="area-hint">
                       <span>Only the marked area will change.</span>
                       <button

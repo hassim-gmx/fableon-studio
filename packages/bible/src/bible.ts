@@ -142,6 +142,10 @@ export const shotFile = z.object({
   emotion: z.string(),
   sound: z.string(),
   faces: z.record(z.string(), z.string()),
+  /** Emotion strength set by a person (1 to 5); when missing it is worked out from the planner. */
+  emotionIntensity: z
+    .object({ level: z.number().int().min(1).max(5), note: z.string().nullable() })
+    .optional(),
   keyframePlan: z.object({
     slots: z.array(z.enum(["start", "end"])),
     reason: z.string().nullable(),

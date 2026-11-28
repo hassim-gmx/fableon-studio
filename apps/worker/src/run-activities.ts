@@ -1,5 +1,8 @@
 import {
+  emotionIntensity,
   keyframePrompt,
+  LEVEL_WORD,
+  maxLevelFor,
   panelEditPrompt,
   panelRefSlugs,
   runPlan,
@@ -13,7 +16,11 @@ import {
   locateChange,
   PANEL_CHECK_LABELS,
   type PanelCheckResult,
+  deriveLessons,
+  lessonSubjects,
   panelPasses,
+  personLesson,
+  planFix,
   problemArea,
 } from "@storyforge/review";
 import {
@@ -25,6 +32,7 @@ import {
 } from "@storyforge/server-kit";
 import type { KeyframeActivities, KeyframeResult, RunRef, RunScene } from "@storyforge/workflows";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { createLessons } from "./lessons";
 
 export interface RunDeps {
   db: Database;
@@ -58,7 +66,9 @@ const REVIEW_SYSTEM = `You are a strict continuity supervisor reviewing the keyf
 Each keyframe under "Judge" comes with its approved storyboard panel: the keyframe must keep the panel's composition,
 camera, cast, poses and expressions, at finished quality. Grade each check pass, warn or fail against the shot spec, the
 panel and the references: needed, characters (exactly the cast), identity (faces and hair match the references),
-wardrobe_props, expression, framing (matches the panel and spec), location_time, continuity (consistent with the other
+wardrobe_props, expression (matches the emotion at the stated emotionStrength; stronger than stated, such as a grimace
+or bared teeth when the strength is subtle or clear, is warn, far stronger is fail; say "stronger than asked" or
+"weaker than asked"), framing (matches the panel and spec), location_time, continuity (consistent with the other
 keyframes of the scene: props, hands, screen direction, light; this is the continuity pass), technical (anatomy, no
 artefacts, 16:9), story_rules, clean_frame (no text, letters, signatures or watermarks).
 Some judged keyframes are edits of an earlier version; the earlier version is attached and labelled with the change
@@ -90,6 +100,7 @@ export const runUsageTag = {
 
 export function createRunActivities(deps: RunDeps): KeyframeActivities {
   const { db, redis, store, gateway } = deps;
+  const memory = createLessons(db);
   // Snapshots never change after runPrepare, so caching them per process is safe.
   const snapshots = new Map<string, Snapshot>();
 
@@ -279,8 +290,13 @@ export function createRunActivities(deps: RunDeps): KeyframeActivities {
         attempt: input.attempt,
         budget: caps,
         quality: config.quality,
-        variant: input.attempt,
+        // Every version row gets its own cache key, so a redraw never returns the same image.
+        variant: input.rowAttempt ?? input.attempt,
       };
+      const lessons = await memory.forSubjects(
+        input,
+        lessonSubjects({ code: shot.id, cast: shot.cast, framing: shot.framing }),
+      );
 
       let result: {
         imageKey: string;
@@ -296,32 +312,41 @@ export function createRunActivities(deps: RunDeps): KeyframeActivities {
       const base = input.baseKeyframeId
         ? (await keyframeRows(input, [input.baseKeyframeId]))[0]?.k
         : undefined;
-      if (base?.imageKey && input.fixDelta) {
-        // A fix edits the failed keyframe; with a known problem area only that area changes.
-        const review = base.reviewId
-          ? (
-              await withTenant(db, input.tenantId, (tx) =>
-                tx
-                  .select({ checks: tables.review.checksJson })
-                  .from(tables.review)
-                  .where(eq(tables.review.id, base.reviewId ?? ""))
-                  .limit(1),
-              )
-            )[0]
-          : undefined;
-        const checks = Object.entries((review?.checks ?? {}) as Record<string, PanelCheckResult>);
+      const review = base?.reviewId
+        ? (
+            await withTenant(db, input.tenantId, (tx) =>
+              tx
+                .select({ checks: tables.review.checksJson })
+                .from(tables.review)
+                .where(eq(tables.review.id, base.reviewId ?? ""))
+                .limit(1),
+            )
+          )[0]
+        : undefined;
+      const checks = Object.entries((review?.checks ?? {}) as Record<string, PanelCheckResult>);
+      // One redraw fixes every selected problem (automatic fixes select them all).
+      const plan = base
+        ? planFix(Object.fromEntries(checks), input.fixChecks ?? (input.human ? null : "all"))
+        : null;
+      // A review that flagged checks without wording falls back to its own fix instruction.
+      if (plan?.fixes.length === 0 && input.fixDelta) plan.fixes.push(input.fixDelta);
+      const change = plan
+        ? plan.fixes.length > 1
+          ? plan.fixes.map((f, i) => `(${i + 1}) ${f}`).join(" ")
+          : (plan.fixes[0] ?? input.fixDelta)
+        : input.fixDelta;
+      if (base && !plan && input.human && input.fixDelta) {
+        const l = personLesson(shot.id, input.fixDelta);
+        if (l) await memory.record(input, [l], "person", shot.id);
+      }
+      if (base?.imageKey && change && plan?.mode !== "redraw") {
+        // A fix edits the keyframe; with a known problem area only that area changes.
         const keep = checks
           .filter(([, c]) => c.verdict === "pass")
           .map(([k]) => (PANEL_CHECK_LABELS as Partial<Record<string, string>>)[k] ?? k);
-        let area =
-          input.area ??
-          (input.human
-            ? null
-            : problemArea(
-                checks.filter(([, c]) => c.verdict !== "pass").map(([, c]) => c.region ?? null),
-              ));
+        let area = input.area ?? (plan?.mode === "patch" ? plan.area : null);
         // A person's change without an area: a cheap call finds where it belongs.
-        if (!area && input.human) {
+        if (!area && input.human && !plan) {
           const found = await gateway.vision({
             tenantId: input.tenantId,
             projectId: input.projectId,
@@ -373,12 +398,14 @@ export function createRunActivities(deps: RunDeps): KeyframeActivities {
           await store.put(maskKey, patch.mask, "image/png");
           const refs = [{ key: cropKey, role: "crop" }, ...charRefs.slice(1, 3)];
           const prompt = panelEditPrompt(shot, bible, {
-            change: input.fixDelta,
+            change,
             keep,
             history,
             masked: true,
             refCount: refs.length - 1,
             crop: true,
+            failures: plan?.failures ?? [],
+            lessons,
           });
           const res = await gateway.image({
             ...common,
@@ -408,11 +435,13 @@ export function createRunActivities(deps: RunDeps): KeyframeActivities {
             ...charRefs.filter((r) => r.role !== "style-frame").slice(0, 3),
           ];
           const prompt = panelEditPrompt(shot, bible, {
-            change: input.fixDelta,
+            change,
             keep,
             history,
             masked: false,
             refCount: refs.length - 1,
+            failures: plan?.failures ?? [],
+            lessons,
           });
           const res = await gateway.image({
             ...common,
@@ -443,10 +472,16 @@ export function createRunActivities(deps: RunDeps): KeyframeActivities {
           { key: source, role: input.item.slot === "end" ? "start" : "panel" },
           ...charRefs,
         ];
-        const prompt = keyframePrompt(shot, bible, input.item.slot);
+        // A whole-picture problem is drawn again from the approved panel with every fix at once.
+        const prompt = keyframePrompt(
+          shot,
+          bible,
+          input.item.slot,
+          plan ? { fixes: plan.fixes, failures: plan.failures, lessons } : { lessons },
+        );
         const res = await gateway.image({
           ...common,
-          step: input.item.slot === "end" ? "keyframe end" : "keyframe",
+          step: plan ? "keyframe redraw" : input.item.slot === "end" ? "keyframe end" : "keyframe",
           promptSpec: { prompt },
           refs,
           size: SIZE,
@@ -476,7 +511,12 @@ export function createRunActivities(deps: RunDeps): KeyframeActivities {
           height: result.height,
           quality: config.quality,
           promptHash: result.hash,
-          promptSpecJson: { prompt: result.prompt, fixDelta: input.fixDelta },
+          promptSpecJson: {
+            prompt: result.prompt,
+            fixDelta: change,
+            plan: plan?.mode ?? null,
+            fixChecks: plan?.checks ?? null,
+          },
           inputRefs: {
             refs: result.refs,
             panelVersionId: snap.panels[input.item.shotId]?.versionId,
@@ -547,8 +587,14 @@ export function createRunActivities(deps: RunDeps): KeyframeActivities {
         if (!k.imageKey || !spec) continue;
         spec.cast.forEach((c) => cast.add(c));
         images.push({ key: k.imageKey, detail: "high" });
+        const strength = emotionIntensity(spec, { maxLevel: maxLevelFor(bible) });
+        const watch = await memory.forSubjects(
+          input,
+          lessonSubjects({ code: spec.id, cast: spec.cast, framing: spec.framing }),
+          4,
+        );
         labels.push(
-          `Image ${images.length}: Judge ${label(code, k.slot)} ${JSON.stringify({ framing: spec.framing, camera: spec.camera, cast: spec.cast, location: spec.location, timeOfDay: spec.timeOfDay, action: spec.action, emotion: spec.emotion, faces: spec.faces, slot: k.slot })}`,
+          `Image ${images.length}: Judge ${label(code, k.slot)} ${JSON.stringify({ framing: spec.framing, camera: spec.camera, cast: spec.cast, location: spec.location, timeOfDay: spec.timeOfDay, action: spec.action, emotion: spec.emotion, emotionStrength: `${strength.level} of 5 (${LEVEL_WORD[strength.level]}${strength.theatrical ? ", pretending" : ""})`, faces: spec.faces, slot: k.slot })}${watch.length ? ` Known problems to check closely: ${watch.join("; ")}.` : ""}`,
         );
         const panel = snap.panels[k.shotId]?.imageKey;
         if (panel && k.slot === "start") {
@@ -660,6 +706,22 @@ export function createRunActivities(deps: RunDeps): KeyframeActivities {
           });
         }
       });
+      // Remember what went wrong for later keyframes and panels of the same subjects.
+      for (const { k, code } of judged) {
+        const p = r.json.panels.find((x) => x.shotId === label(code, k.slot));
+        const spec = bible.get(`shots/${code}`) as ShotFile | undefined;
+        if (!p || !spec) continue;
+        const castNames = spec.cast.map((slug) => ({
+          slug,
+          name: (bible.get(`characters/${slug}`) as { name?: string } | undefined)?.name ?? slug,
+        }));
+        await memory.record(
+          input,
+          deriveLessons(p.checks, { cast: castNames, framing: spec.framing }),
+          "review",
+          code,
+        );
+      }
       await changed(input);
       return out;
     },

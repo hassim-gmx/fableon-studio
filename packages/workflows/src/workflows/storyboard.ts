@@ -10,6 +10,7 @@ import {
 } from "@temporalio/workflow";
 import {
   type Area,
+  type FixChecks,
   NON_RETRYABLE,
   RESILIENT_RETRY,
   type PanelResult,
@@ -25,7 +26,14 @@ export interface StoryboardsWorkflowInput {
 }
 
 export type PanelAction =
-  | { kind: "change"; shotId: string; comment: string; area: Area | null; memberId: string }
+  | {
+      kind: "change";
+      shotId: string;
+      comment: string;
+      area: Area | null;
+      memberId: string;
+      fixChecks?: FixChecks;
+    }
   | { kind: "revert"; shotId: string; versionId: string; memberId: string }
   | { kind: "accept"; shotId: string; versionId: string; memberId: string };
 
@@ -110,6 +118,7 @@ export async function sceneBoardWorkflow(input: SceneBoardInput): Promise<void> 
     fixDelta: string | null,
     base: string | null,
     area: Area | null,
+    fixChecks: FixChecks = null,
   ) =>
     image.panelGenerate({
       ...ref,
@@ -120,6 +129,7 @@ export async function sceneBoardWorkflow(input: SceneBoardInput): Promise<void> 
       baseVersionId: base,
       area,
       pilotSceneCode: input.pilotSceneCode,
+      fixChecks,
     });
 
   let results = new Map<string, PanelResult>();
@@ -170,7 +180,9 @@ export async function sceneBoardWorkflow(input: SceneBoardInput): Promise<void> 
       const failing = [...results.values()].filter((r) => !r.pass);
       if (failing.length === 0) break;
       await status("generating", `Fixing ${failing.length} panels…`);
-      await Promise.all(failing.map((r) => draw(r.shotId, attempt, r.fixDelta, r.versionId, null)));
+      await Promise.all(
+        failing.map((r) => draw(r.shotId, attempt, r.fixDelta, r.versionId, null, "all")),
+      );
       await status("in_review", "Reviewing the fixed panels…");
       for (const r of await vision.boardReview({
         ...ref,
@@ -239,7 +251,14 @@ export async function sceneBoardWorkflow(input: SceneBoardInput): Promise<void> 
           (p) => p.shotId === action.shotId,
         );
         // A person asked for this change: it is a new round (attempt 1), drawn as an edit.
-        await draw(action.shotId, 1, action.comment, current?.versionId ?? null, action.area);
+        await draw(
+          action.shotId,
+          1,
+          action.comment,
+          current?.versionId ?? null,
+          action.area,
+          action.fixChecks ?? null,
+        );
         await status("in_review", "Reviewing the changed panel…");
       }
       for (const r of await vision.boardReview({

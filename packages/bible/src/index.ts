@@ -6,3 +6,5 @@ export * from "./intake";
 export * from "./library";
 export * from "./panel";
 export * from "./keyframe";
+export * from "./emotion";
+export * from "./framing";

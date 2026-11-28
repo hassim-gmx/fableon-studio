@@ -26,7 +26,8 @@
     "db:app-role": "pnpm --filter @storyforge/db run app-role",
     "spend": "tsx scripts/spend.ts",
     "usage:xlsx": "tsx scripts/usage-xlsx.ts",
-    "db:restore-drill": "tsx scripts/restore-drill.ts"
+    "db:restore-drill": "tsx scripts/restore-drill.ts",
+    "verify:redraw": "tsx scripts/verify-redraw.ts"
   },
   "devDependencies": {
     "@commitlint/cli": "19.8.1",

@@ -409,6 +409,8 @@ export interface Panel {
   caption: { action: string; line: string };
   cast: string[];
   location: string;
+  emotion: string | null;
+  strength: { level: number; word: string; theatrical: boolean; reason: string } | null;
   currentVersionId: string | null;
   versions: PanelVersion[];
 }
@@ -486,13 +488,22 @@ export const useStartBoards = (id: string) =>
     api(`/v1/projects/${id}/boards/start`, { method: "POST", body: {} }),
   );
 
+/** Review checks a redraw fixes together: "all" failed or warned checks, or the named ones. */
+export type FixChecks = "all" | string[] | null;
+
 export const useChangePanel = (id: string) =>
-  useBoardMutation<{ sceneId: string; shotId: string; comment: string; area: Area | null }>(
+  useBoardMutation<{
+    sceneId: string;
+    shotId: string;
+    comment: string;
+    area: Area | null;
+    fixChecks?: FixChecks;
+  }>(
     id,
     (api, v) =>
       api(`/v1/projects/${id}/scenes/${v.sceneId}/shots/${v.shotId}/change`, {
         method: "POST",
-        body: { comment: v.comment, area: v.area },
+        body: { comment: v.comment, area: v.area, fixChecks: v.fixChecks ?? null },
       }),
     (scenes, v) =>
       sceneState(scenes, v.sceneId, "generating", "Redrawing one panel with your change…"),
@@ -988,12 +999,17 @@ export const useApprovePassed = (projectId: string) =>
   );
 
 export const useRedrawKeyframe = (projectId: string) =>
-  useKeyframeMutation<{ keyframeId: string; comment: string; area: Area | null }>(
+  useKeyframeMutation<{
+    keyframeId: string;
+    comment: string;
+    area: Area | null;
+    fixChecks?: FixChecks;
+  }>(
     projectId,
     (api, v) =>
       api(`/v1/projects/${projectId}/keyframes/${v.keyframeId}/redraw`, {
         method: "POST",
-        body: { comment: v.comment, area: v.area },
+        body: { comment: v.comment, area: v.area, fixChecks: v.fixChecks ?? null },
       }),
     (v, i) => (i.current.id === v.keyframeId ? { ...i, status: "generating" } : null),
   );
@@ -1121,3 +1137,60 @@ export const useSetTrack = (projectId: string) =>
   useExportMutation<{ track: "voice" | "video"; url: string | null }>(projectId, (api, v) =>
     api(`/v1/tracks/${v.track}`, { method: "PUT", body: { url: v.url } }),
   );
+
+/** What the AI has learned from corrections in a project (fed into later prompts and reviews). */
+export interface LessonView {
+  id: string;
+  subject: string;
+  subjectLabel: string;
+  check: string;
+  text: string;
+  source: string;
+  hits: number;
+  lastShotCode: string | null;
+  updatedAt: string;
+}
+
+const lessonsKey = (projectId: string) => ["lessons", projectId] as const;
+
+export function useLessons(projectId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: lessonsKey(projectId),
+    queryFn: () => api<{ lessons: LessonView[] }>(`/v1/projects/${projectId}/lessons`),
+    staleTime: 15_000,
+  });
+}
+
+export function useAddLesson(projectId: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { subject: string; text: string }) =>
+      api<{ id: string }>(`/v1/projects/${projectId}/lessons`, { method: "POST", body: v }),
+    onSettled: () => qc.invalidateQueries({ queryKey: lessonsKey(projectId) }),
+  });
+}
+
+export function useRemoveLesson(projectId: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (lessonId: string) =>
+      api<null>(`/v1/projects/${projectId}/lessons/${lessonId}`, { method: "DELETE" }),
+    // Optimistic: the rule disappears at once and comes back if the request fails.
+    onMutate: async (lessonId) => {
+      await qc.cancelQueries({ queryKey: lessonsKey(projectId) });
+      const prev = qc.getQueryData<{ lessons: LessonView[] }>(lessonsKey(projectId));
+      if (prev)
+        qc.setQueryData(lessonsKey(projectId), {
+          lessons: prev.lessons.filter((l) => l.id !== lessonId),
+        });
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(lessonsKey(projectId), ctx.prev);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: lessonsKey(projectId) }),
+  });
+}

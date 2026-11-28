@@ -43,6 +43,13 @@
       "when": 1795876666304,
       "tag": "0005_export_status",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795893940428,
+      "tag": "0006_lesson",
+      "breakpoints": true
     }
   ]
 }

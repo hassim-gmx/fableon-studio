@@ -143,6 +143,8 @@ export interface StoryboardActivities {
       baseVersionId: string | null;
       area: Area | null;
       pilotSceneCode: string | null;
+      /** Which review checks this draw must fix ("all" = every failed or warned one), one redraw. */
+      fixChecks?: FixChecks;
     },
   ): Promise<string>;
   /** One review call for the board: the listed panels are judged, neighbours give context. */
@@ -226,6 +228,8 @@ export interface KeyframeActivities {
       /** A person's change: limited to this area, or to the area a locate call finds. */
       area?: Area | null;
       human?: boolean;
+      /** Which review checks this draw must fix ("all" = every failed or warned one). */
+      fixChecks?: FixChecks;
     },
   ): Promise<string>;
   /** One review call for a scene's keyframes; neighbours and panels give continuity. */
@@ -311,3 +315,6 @@ export const NON_RETRYABLE = [
   "NotConfiguredError",
   "ZodError",
 ];
+
+/** Review checks a redraw must fix together: "all" failed or warned checks, or named ones. */
+export type FixChecks = "all" | string[] | null;

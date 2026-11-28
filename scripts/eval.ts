@@ -13,7 +13,9 @@
 import { readFile, writeFile } from "node:fs/promises";
 import {
   buildBible,
+  emotionIntensity,
   enrichment,
+  framingRule,
   keyframeCount,
   keyframePrompt,
   panelEditPrompt,
@@ -27,7 +29,14 @@ import {
 import { boardGrid } from "@storyforge/compose";
 import { costPerShot, type ShotInfo, type UsageRow } from "@storyforge/compose/report";
 import { sceneSrt, subtitleText, timeline } from "@storyforge/compose/text";
-import { panelPasses, PANEL_CHECKS, type PanelReview, problemArea } from "@storyforge/review";
+import {
+  deriveLessons,
+  panelPasses,
+  PANEL_CHECKS,
+  type PanelReview,
+  planFix,
+  problemArea,
+} from "@storyforge/review";
 import { loadRootEnv } from "@storyforge/server-kit";
 import pg from "pg";
 
@@ -151,6 +160,31 @@ async function offline() {
   check(
     "Review: a fix is limited to the problem area",
     problemArea([fail.region]) !== null && problemArea([null]) === null,
+  );
+  const both = planFix({ framing: fail, wardrobe_props: fail }, "all");
+  check(
+    "Fixes: one redraw fixes every problem; whole-picture problems are drawn again",
+    both?.mode === "redraw" &&
+      both.fixes.length === 1 &&
+      planFix({ wardrobe_props: fail, technical: fail }, "all")?.mode === "patch",
+  );
+  const strengths = shots.filter((s) => s.cast.length).map((s) => emotionIntensity(s));
+  check(
+    "Emotion: every cast shot states a strength, never above 4 in a family film",
+    shots.filter((s) => s.cast.length).every((s) => panelPrompt(s, bible).includes("[STRENGTH]")) &&
+      strengths.every((i) => i.level <= 4) &&
+      strengths.some((i) => i.theatrical),
+  );
+  check(
+    "Framing: every panel prompt states a concrete framing rule",
+    shots.every((s) => panelPrompt(s, bible).includes(framingRule(s.framing))),
+  );
+  check(
+    "Lessons: review failures are filed under the character they name",
+    deriveLessons(
+      { wardrobe_props: { ...fail, issue: "Theo's crook is missing" } },
+      { cast: [{ slug: "theo", name: "Theo" }], framing: "Wide" },
+    )[0]?.subject === "theo",
   );
   check(
     "Boards: grid by panel count (6.3)",

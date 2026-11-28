@@ -32,7 +32,8 @@ export function ReviewChecks({
 }: {
   checks: KeyframeCheck[];
   canFix: boolean;
-  onUse: (fix: string, region: Area | null) => void;
+  /** Use one check's fix; the check name lets the redraw pick the right way to fix it. */
+  onUse: (fix: string, region: Area | null, check: string) => void;
   onHover: (region: Area | null) => void;
 }) {
   return (
@@ -69,7 +70,7 @@ export function ReviewChecks({
                         className="btn ghost sm"
                         type="button"
                         style={{ marginTop: 6 }}
-                        onClick={() => c.fix && onUse(c.fix, c.region)}
+                        onClick={() => c.fix && onUse(c.fix, c.region, c.name)}
                       >
                         Use this change
                       </button>

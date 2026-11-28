@@ -733,6 +733,34 @@ export const auditEvent = pgTable(
   (t) => [index("audit_event_tenant_time_idx").on(t.tenantId, t.createdAt)],
 );
 
+/**
+ * What the AI has learned from corrections in a project (review failures and people's changes),
+ * fed into later prompts and reviews for the same subject. One row per distinct lesson; `hits`
+ * counts how often it came up, so the most common mistakes are remembered first.
+ */
+export const lesson = pgTable(
+  "lesson",
+  {
+    id: id(),
+    tenantId: tenantId(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => project.id, { onDelete: "cascade" }),
+    subject: text("subject").notNull(),
+    check: text("check").notNull(),
+    text: text("text").notNull(),
+    source: text("source").notNull(),
+    hits: integer("hits").notNull().default(1),
+    lastShotCode: text("last_shot_code"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("lesson_unique_idx").on(t.projectId, t.subject, t.check, t.text),
+    index("lesson_subject_idx").on(t.projectId, t.subject, t.hits),
+  ],
+);
+
 /** Every table that carries tenant_id. The RLS migration enables policies on exactly this list. */
 export const TENANT_TABLES = [
   "organization",
@@ -763,4 +791,5 @@ export const TENANT_TABLES = [
   "webhook_endpoint",
   "webhook_delivery",
   "audit_event",
+  "lesson",
 ] as const;

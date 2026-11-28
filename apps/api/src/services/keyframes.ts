@@ -342,7 +342,11 @@ export async function redrawKeyframe(
   projectId: string,
   keyframeId: string,
   queuePrefix: string,
-  change: { comment: string; area: { x: number; y: number; w: number; h: number } | null },
+  change: {
+    comment: string;
+    area: { x: number; y: number; w: number; h: number } | null;
+    fixChecks?: "all" | string[] | null;
+  },
 ): Promise<void> {
   await forEdit(db, principal, projectId);
   const row = await keyframeOf(db, principal, projectId, keyframeId);
@@ -381,6 +385,7 @@ export async function redrawKeyframe(
           comment: change.comment,
           area: change.area,
           rowAttempt,
+          fixChecks: change.fixChecks ?? null,
         },
       ],
       workflowIdReusePolicy: "REJECT_DUPLICATE",

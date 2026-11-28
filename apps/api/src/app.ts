@@ -13,6 +13,7 @@ import {
   type MeDto,
   type MemberDto,
 } from "@storyforge/shared";
+import { PANEL_CHECKS } from "@storyforge/review";
 import { taskQueue } from "@storyforge/workflows";
 import type { Client as TemporalClient } from "@temporalio/client";
 import { desc, eq, inArray, sql } from "drizzle-orm";
@@ -23,6 +24,7 @@ import type { Authenticator, Principal } from "./auth";
 import { HttpError, registerErrorHandler } from "./errors";
 import { registerClerkWebhooks } from "./routes/webhooks";
 import { ACTIVITY_ACTIONS, activityText } from "./services/audit";
+import { addLesson, listLessons, removeLesson } from "./services/lessons";
 import type { Directory } from "./services/directory";
 import {
   createProject,
@@ -686,6 +688,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
           .object({ x: pct, y: pct, w: pct.min(2), h: pct.min(2) })
           .nullable()
           .default(null),
+        fixChecks: z
+          .union([z.literal("all"), z.array(z.enum(PANEL_CHECKS)).min(1).max(PANEL_CHECKS.length)])
+          .nullable()
+          .default(null),
       })
       .parse(req.body);
     const result = await idempotent(req, principal, "panel.change", async () => {
@@ -1016,6 +1022,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
           .object({ x: pct100, y: pct100, w: pct100.min(2), h: pct100.min(2) })
           .nullable()
           .default(null),
+        fixChecks: z
+          .union([z.literal("all"), z.array(z.enum(PANEL_CHECKS)).min(1).max(PANEL_CHECKS.length)])
+          .nullable()
+          .default(null),
       })
       .parse(req.body);
     const result = await idempotent(req, principal, "keyframe.redraw", async () => {
@@ -1032,6 +1042,43 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       return { status: 202, body: { status: "redrawing" } };
     });
     return reply.status(result.status).send(result.body);
+  });
+
+  app.get("/v1/projects/:projectId/lessons", async (req) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    return { lessons: await listLessons(deps.db, principal, projectId) };
+  });
+
+  app.post("/v1/projects/:projectId/lessons", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    const body = z
+      .object({
+        subject: z
+          .string()
+          .trim()
+          .regex(
+            /^(film|shot:[A-Za-z0-9_]{1,40}|framing:[a-z-]{1,40}|[a-z0-9-]{1,60})$/,
+            "Pick who the rule is for",
+          ),
+        text: z.string().trim().min(4, "Write the rule in a few words").max(200),
+      })
+      .parse(req.body);
+    const result = await idempotent(req, principal, "lesson.add", async () => ({
+      status: 201,
+      body: await addLesson(deps.db, principal, projectId, body),
+    }));
+    return reply.status(result.status).send(result.body);
+  });
+
+  app.delete("/v1/projects/:projectId/lessons/:lessonId", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId, lessonId } = z
+      .object({ projectId: z.uuid(), lessonId: z.uuid() })
+      .parse(req.params);
+    await removeLesson(deps.db, principal, projectId, lessonId);
+    return reply.status(204).send();
   });
 
   app.get("/v1/projects/:projectId/animatic", async (req) => {

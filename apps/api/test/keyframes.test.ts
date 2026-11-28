@@ -140,7 +140,11 @@ describe("review keyframes", () => {
       method: "POST",
       url: `${base}/keyframes/${KF_PASS}/redraw`,
       headers: { ...as(KAVIN.clerk), ...idem() },
-      payload: { comment: "softer light on Theo", area: { x: 10, y: 10, w: 20, h: 20 } },
+      payload: {
+        comment: "softer light on Theo",
+        area: { x: 10, y: 10, w: 20, h: 20 },
+        fixChecks: ["expression", "continuity"],
+      },
     });
     expect(res.statusCode).toBe(202);
     const wf = started.find((s) => s.type === "keyframeRedrawWorkflow");
@@ -149,6 +153,7 @@ describe("review keyframes", () => {
       rowAttempt: 2,
       comment: "softer light on Theo",
       previousStatus: "approved",
+      fixChecks: ["expression", "continuity"],
     });
     const again = await app.inject({
       method: "POST",
@@ -157,6 +162,13 @@ describe("review keyframes", () => {
       payload: { comment: "again", area: null },
     });
     expect(again.statusCode).toBe(409);
+    const unknownCheck = await app.inject({
+      method: "POST",
+      url: `${base}/keyframes/${KF_PASS}/redraw`,
+      headers: { ...as(KAVIN.clerk), ...idem() },
+      payload: { comment: "fix it", area: null, fixChecks: ["vibes"] },
+    });
+    expect(unknownCheck.statusCode).toBe(400);
   });
 });
 
