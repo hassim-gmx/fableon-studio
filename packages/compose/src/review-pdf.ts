@@ -21,6 +21,8 @@ export interface ReviewNotesInput {
 }
 
 const W = 1240; // A4 at 150 dpi
+/** Text width inside the page margins: explicit, so every line wraps instead of running off. */
+const CW = W - 180;
 const H = 1754;
 const INK = "#2A2724";
 const MUTED = "#6B645C";
@@ -60,7 +62,7 @@ export async function reviewNotesPdf(input: ReviewNotesInput): Promise<Buffer> {
         {
           type: "div",
           props: {
-            style: { color: MUTED, marginTop: 8 },
+            style: { color: MUTED, marginTop: 8, width: CW },
             children: `${input.sceneName}. Notes from the vision review, checked panel by panel against the Shot Planner and the library references.`,
           },
         },
@@ -70,6 +72,7 @@ export async function reviewNotesPdf(input: ReviewNotesInput): Promise<Buffer> {
             style: {
               display: "flex",
               marginTop: 44,
+              width: CW,
               paddingBottom: 10,
               borderBottom: `2px solid ${INK}`,
             },
@@ -92,7 +95,12 @@ export async function reviewNotesPdf(input: ReviewNotesInput): Promise<Buffer> {
         ...input.rows.map((r) => ({
           type: "div",
           props: {
-            style: { display: "flex", padding: "16px 0", borderBottom: "1px solid #E4DED6" },
+            style: {
+              display: "flex",
+              padding: "16px 0",
+              borderBottom: "1px solid #E4DED6",
+              width: CW,
+            },
             children: [
               {
                 type: "div",
@@ -109,7 +117,10 @@ export async function reviewNotesPdf(input: ReviewNotesInput): Promise<Buffer> {
                   children: r.verdict,
                 },
               },
-              { type: "div", props: { style: { flex: 1 }, children: r.note || "No notes." } },
+              {
+                type: "div",
+                props: { style: { width: CW - 410 }, children: r.note || "No notes." },
+              },
             ],
           },
         })),
@@ -122,11 +133,14 @@ export async function reviewNotesPdf(input: ReviewNotesInput): Promise<Buffer> {
         },
         ...input.across.map((t) => ({
           type: "div",
-          props: { style: { marginTop: 8 }, children: `·  ${t}` },
+          props: { style: { marginTop: 8, width: CW }, children: `·  ${t}` },
         })),
         {
           type: "div",
-          props: { style: { marginTop: 28, fontWeight: 700 }, children: `Result: ${input.result}` },
+          props: {
+            style: { marginTop: 28, fontWeight: 700, width: CW },
+            children: `Result: ${input.result}`,
+          },
         },
       ],
     },

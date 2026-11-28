@@ -76,6 +76,9 @@
       "msw",
       "protobufjs",
       "sharp"
-    ]
+    ],
+    "overrides": {
+      "fflate@<0.7.5": "0.7.5"
+    }
   }
 }

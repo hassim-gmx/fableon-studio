@@ -38,14 +38,13 @@ every pull request, plus a manual pass over the items below.
 
 | Package | Severity | Used for | Action |
 | --- | --- | --- | --- |
-| `sharp` 0.34.5 | High (libvips, libheif, librsvg advisories) | Boards, masks, patches, uploaded images | Upgrade to 0.35.5 or later. Needs approval (dependency change). |
-| `satori` 0.18.4 | Moderate (SVG escaping) | Board captions, review-note PDFs | Upgrade to 0.33.5 or later. Needs approval. |
+| `sharp` 0.34.5 | High (libvips, libheif, librsvg advisories) | Boards, masks, patches, uploaded images | Fixed: upgraded to 0.35.5 (approved 28 Nov). |
+| `satori` 0.18.4 | Moderate (SVG escaping) | Board captions, review-note PDFs | Fixed: upgraded to 0.63.2 (approved 28 Nov); its `fflate` pinned to the patched 0.7.5 with a pnpm override. Review-note text widths made explicit for the new layout engine. |
 | `postcss` (inside Next.js) | High and moderate | Build time only | Follows the next Next.js patch release. |
 | `esbuild` (inside tooling) | Low | Development server only | No production exposure. |
 
 ## Open items
 
-- Upgrade `sharp` and `satori` (above).
 - Tracing with OpenTelemetry and prompt tracing with Langfuse are not wired (Sentry and request
   IDs are). Needs new dependencies and a Langfuse account.
 - Modal identity scorer not configured; keyframes pass on the vision review alone (ADR-0003).
