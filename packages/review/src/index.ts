@@ -176,3 +176,11 @@ export function panelPasses(r: PanelReview, passScore = PASS_SCORE): PassDecisio
   }
   return { pass: reasons.length === 0, reasons, warnings };
 }
+
+/** Where a requested change belongs in a panel, so only that area is edited (a cheap call). */
+export const locateChange = z.object({
+  region: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }).nullable(),
+  /** True only when the change truly affects most of the frame (composition, camera, light). */
+  wholeFrame: z.boolean(),
+});
+export type LocateChange = z.infer<typeof locateChange>;

@@ -116,13 +116,17 @@ export function panelEditPrompt(
     masked: boolean;
     /** Number of reference images after Image 1. */
     refCount: number;
+    /** True when Image 1 is a close crop of the panel (a patch edit). */
+    crop?: boolean;
   },
 ): string {
   const cast = shot.cast
     .map((id) => bible.get(`characters/${id}`) as CharacterFile | undefined)
     .filter((c): c is CharacterFile => Boolean(c));
   const lines = [
-    "Edit Image 1, the current storyboard panel. Make only the change below. This is a careful touch-up, not a new drawing.",
+    opts.crop
+      ? "Edit Image 1, a close crop of a storyboard panel. Make only the change below. This is a careful touch-up, not a new drawing. The crop is pasted back into the panel, so its edges must stay exactly as they are."
+      : "Edit Image 1, the current storyboard panel. Make only the change below. This is a careful touch-up, not a new drawing.",
     `[CHANGE] ${opts.change}`,
     opts.masked
       ? "[AREA] Only the transparent area of the mask may change. Every pixel outside it stays exactly as in Image 1. Blend the edge so the change is invisible."

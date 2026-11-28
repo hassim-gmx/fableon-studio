@@ -20,8 +20,8 @@ import {
   useStartBoards,
 } from "../../../../../../lib/queries";
 
-/** One redraw of a panel: a low-quality image edit plus a re-review of that panel. */
-const CHANGE_ESTIMATE = "about $0.08";
+/** One change: a small patch edit around the area, a locate call, and a re-review of the panel. */
+const CHANGE_ESTIMATE = "about $0.05";
 
 const STATUS: Record<string, { label: string; tone: string }> = {
   queued: { label: "Waiting", tone: "" },

@@ -238,3 +238,4 @@ export async function imageSize(png: Buffer): Promise<{ width: number; height: n
 }
 
 export { captionLine, shortAction } from "./text";
+export { type Area as PatchArea, type Box, patchApply, patchBox, patchInput } from "./patch";

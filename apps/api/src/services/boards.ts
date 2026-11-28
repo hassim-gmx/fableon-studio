@@ -192,7 +192,7 @@ export async function getBoards(
       .from(tables.asset)
       .where(eq(tables.asset.projectId, projectId));
     const spent = await tx.execute<{ total: string | null }>(
-      sql`select coalesce(sum(cost_usd), 0) as total from usage_log where project_id = ${projectId} and step in ('storyboard panel', 'panel fix', 'panel area edit', 'storyboard review')`,
+      sql`select coalesce(sum(cost_usd), 0) as total from usage_log where project_id = ${projectId} and step in ('storyboard panel', 'panel fix', 'panel area edit', 'panel patch', 'panel locate', 'storyboard review')`,
     );
     return {
       access,

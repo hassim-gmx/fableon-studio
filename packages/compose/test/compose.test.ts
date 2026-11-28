@@ -7,6 +7,9 @@ import {
   captionLine,
   composeBoard,
   imageSize,
+  patchApply,
+  patchBox,
+  patchInput,
   shortAction,
 } from "../src/index";
 
@@ -70,5 +73,40 @@ describe("area mask", () => {
     expect(info.width).toBe(160);
     expect(alpha(10, 10)).toBe(255);
     expect(alpha(100, 60)).toBe(0);
+  });
+});
+
+describe("patch edits (change one area, keep every other pixel)", () => {
+  it("crops around the area with context, at an edit size divisible by 16", () => {
+    const { box, editWidth, editHeight } = patchBox(1536, 864, { x: 40, y: 20, w: 10, h: 15 });
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.left + box.width).toBeLessThanOrEqual(1536);
+    expect(box.top + box.height).toBeLessThanOrEqual(864);
+    expect(editWidth % 16).toBe(0);
+    expect(editHeight % 16).toBe(0);
+    expect(Math.max(editWidth, editHeight)).toBe(1024);
+  });
+
+  it("pastes back only the area: pixels outside it are untouched", async () => {
+    const solid = (r: number, g: number, b: number, w = 400, h = 200) =>
+      sharp({ create: { width: w, height: h, channels: 3, background: { r, g, b } } })
+        .png()
+        .toBuffer();
+    const original = await solid(10, 120, 10);
+    const area = { x: 40, y: 40, w: 20, h: 20 };
+    const { crop, mask, box, size } = await patchInput(original, area);
+    expect((await sharp(crop).metadata()).width).toBe(Number(size.split("x")[0]));
+    expect((await sharp(mask).metadata()).hasAlpha).toBe(true);
+    const [ew, eh] = size.split("x").map(Number);
+    const edited = await solid(250, 0, 0, ew, eh);
+    const out = await patchApply(original, edited, box, area);
+    const { data, info } = await sharp(out).raw().toBuffer({ resolveWithObject: true });
+    const px = (x: number, y: number) => {
+      const i = (y * info.width + x) * info.channels;
+      return [data[i], data[i + 1], data[i + 2]];
+    };
+    expect(px(200, 100)).toEqual([250, 0, 0]); // centre of the area: edited
+    expect(px(5, 5)).toEqual([10, 120, 10]); // far outside: original
+    expect(px(395, 195)).toEqual([10, 120, 10]);
   });
 });

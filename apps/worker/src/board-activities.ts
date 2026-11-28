@@ -5,11 +5,20 @@ import {
   panelRefSlugs,
   type ShotFile,
 } from "@storyforge/bible";
-import { areaMask, captionLine, composeBoard, imageSize, shortAction } from "@storyforge/compose";
+import {
+  areaMask,
+  captionLine,
+  composeBoard,
+  imageSize,
+  patchApply,
+  patchInput,
+  shortAction,
+} from "@storyforge/compose";
 import { type Database, readBible, tables, withTenant } from "@storyforge/db";
 import type { Gateway } from "@storyforge/gateway";
 import {
   boardReview,
+  locateChange,
   PANEL_CHECK_LABELS,
   type PanelCheck,
   type PanelCheckResult,
@@ -35,6 +44,13 @@ export interface BoardDeps {
 }
 
 const PANEL_SIZE = "1536x864";
+
+const LOCATE_SYSTEM = `You find where a requested change belongs in a storyboard panel.
+region: a box around everything the change must repaint, in percent of the image from the top-left ({x, y, w, h},
+0 to 100). Include the whole object being changed and a little around it (for a hand: the whole hand and wrist; for a
+face: the whole head). Keep it as small as that allows.
+wholeFrame: true only when the change truly affects most of the image (the composition, the camera, the lighting, adding
+or moving a character); then region is null.`;
 
 const REVIEW_SYSTEM = `You are a strict continuity supervisor reviewing storyboard panels for an animated film.
 For every panel listed under "Judge", grade each check pass, warn or fail against its shot spec and the references:
@@ -218,6 +234,46 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
       if (!shotRow) throw new Error("Shot not found");
       const shot = bible.get(`shots/${shotRow.code}`) as ShotFile | undefined;
       if (!shot) throw new Error(`No Bible file for ${shotRow.code}`);
+      const saveVersion = (v: {
+        imageKey: string;
+        width: number;
+        height: number;
+        requestHash: string;
+        costUsd: number;
+        spec: Record<string, unknown>;
+        refRoles: string[];
+      }) =>
+        withTenant(db, input.tenantId, async (tx) => {
+          const n = await tx
+            .select({ v: sql<string>`coalesce(max(${tables.panelVersion.version}), 0)` })
+            .from(tables.panelVersion)
+            .where(eq(tables.panelVersion.shotId, input.shotId));
+          const row = await tx
+            .insert(tables.panelVersion)
+            .values({
+              tenantId: input.tenantId,
+              shotId: input.shotId,
+              version: Number(n[0]?.v ?? 0) + 1,
+              parentVersionId: input.baseVersionId,
+              imageKey: v.imageKey,
+              width: v.width,
+              height: v.height,
+              quality: "low",
+              promptHash: v.requestHash,
+              promptSpecJson: v.spec,
+              inputRefs: { refs: v.refRoles, base: input.baseVersionId },
+              attempt: input.attempt,
+              status: "in_review",
+              costUsd: v.costUsd,
+            })
+            .returning({ id: tables.panelVersion.id });
+          const id = row[0]?.id ?? "";
+          await tx
+            .update(tables.shot)
+            .set({ currentPanelVersionId: id })
+            .where(eq(tables.shot.id, input.shotId));
+          return id;
+        });
       const locked = await lockedRefs(input);
       const refs: { key: string; role: string }[] = [];
       let baseVersion: { id: string; key: string } | null = null;
@@ -282,9 +338,89 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
         }
       }
 
-      // Limit the change to an area: the one the person dragged or picked, or, for an automatic
-      // fix, the reviewer's problem regions. Everything outside the mask stays as it was.
-      const area = input.area ?? (edit && input.attempt > 1 ? problemArea(edit.problems) : null);
+      // Limit the change to an area: the one the person dragged or picked, the reviewer's problem
+      // regions for an automatic fix, or else a cheap call that finds where the change belongs.
+      let area = input.area ?? (edit && input.attempt > 1 ? problemArea(edit.problems) : null);
+      if (!area && edit && input.fixDelta && baseVersion) {
+        const found = await gateway.vision({
+          tenantId: input.tenantId,
+          projectId: input.projectId,
+          shotId: shot.id,
+          step: "panel locate",
+          lane: "live",
+          attempt: input.attempt,
+          budget: { projectCapUsd: capUsd },
+          messages: [
+            { role: "system", content: LOCATE_SYSTEM },
+            { role: "user", content: `Change: ${input.fixDelta}` },
+          ],
+          images: [{ key: baseVersion.key, detail: "low" }],
+          schema: locateChange,
+          schemaName: "locate_change",
+          maxOutputTokens: 300,
+        });
+        if (!found.json.wholeFrame && found.json.region) area = problemArea([found.json.region], 2);
+      }
+
+      // Patch edit: only a crop around the area goes to the model, and its result is pasted back
+      // in code, so nothing outside the area can change. Smaller images also cost less.
+      if (area && edit && input.fixDelta && baseVersion) {
+        const original = await store.get(baseVersion.key);
+        if (original) {
+          const patch = await patchInput(original, area);
+          const cropKey = contentKey(input.tenantId, "patches", sha256(patch.crop), "png");
+          const maskKey = contentKey(input.tenantId, "masks", sha256(patch.mask), "png");
+          await store.put(cropKey, patch.crop, "image/png");
+          await store.put(maskKey, patch.mask, "image/png");
+          const patchRefs = [{ key: cropKey, role: "crop" }, ...refs.slice(1, 3)];
+          const patchPrompt = panelEditPrompt(shot, bible, {
+            change: input.fixDelta,
+            keep: edit.keep,
+            history: edit.history,
+            masked: true,
+            refCount: patchRefs.length - 1,
+            crop: true,
+          });
+          const pres = await gateway.image({
+            tenantId: input.tenantId,
+            projectId: input.projectId,
+            shotId: shot.id,
+            step: "panel patch",
+            lane: "live",
+            attempt: input.attempt,
+            budget: { projectCapUsd: capUsd },
+            promptSpec: { prompt: patchPrompt },
+            refs: patchRefs,
+            mask: { key: maskKey },
+            quality: "low",
+            size: patch.size,
+            variant: input.attempt,
+          });
+          const edited = await store.get(pres.imageKey);
+          if (!edited) throw new Error("The edited patch was not saved");
+          const png = await patchApply(original, edited, patch.box, area);
+          const imageKey = contentKey(input.tenantId, "panels", sha256(png), "png");
+          await store.put(imageKey, png, "image/png");
+          const dims = await imageSize(png);
+          return saveVersion({
+            imageKey,
+            width: dims.width,
+            height: dims.height,
+            requestHash: pres.usage.requestHash,
+            costUsd: pres.usage.costUsd,
+            spec: {
+              prompt: patchPrompt,
+              refs: patchRefs,
+              fixDelta: input.fixDelta,
+              area,
+              patch: patch.box,
+              size: patch.size,
+            },
+            refRoles: patchRefs.map((r) => r.role),
+          });
+        }
+      }
+
       let mask: { key: string } | undefined;
       if (area && baseVersion) {
         const bytes = await store.get(baseVersion.key);
@@ -322,42 +458,20 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
         size: PANEL_SIZE,
         variant: input.attempt,
       });
-      return withTenant(db, input.tenantId, async (tx) => {
-        const n = await tx
-          .select({ v: sql<string>`coalesce(max(${tables.panelVersion.version}), 0)` })
-          .from(tables.panelVersion)
-          .where(eq(tables.panelVersion.shotId, input.shotId));
-        const row = await tx
-          .insert(tables.panelVersion)
-          .values({
-            tenantId: input.tenantId,
-            shotId: input.shotId,
-            version: Number(n[0]?.v ?? 0) + 1,
-            parentVersionId: input.baseVersionId,
-            imageKey: res.imageKey,
-            width: res.width,
-            height: res.height,
-            quality: "low",
-            promptHash: res.usage.requestHash,
-            promptSpecJson: {
-              prompt,
-              refs,
-              fixDelta: input.fixDelta,
-              area: mask ? area : null,
-              autoArea: Boolean(mask && !input.area),
-            },
-            inputRefs: { refs: refs.map((r) => r.role), base: input.baseVersionId },
-            attempt: input.attempt,
-            status: "in_review",
-            costUsd: res.usage.costUsd,
-          })
-          .returning({ id: tables.panelVersion.id });
-        const id = row[0]?.id ?? "";
-        await tx
-          .update(tables.shot)
-          .set({ currentPanelVersionId: id })
-          .where(eq(tables.shot.id, input.shotId));
-        return id;
+      return saveVersion({
+        imageKey: res.imageKey,
+        width: res.width ?? 1536,
+        height: res.height ?? 864,
+        requestHash: res.usage.requestHash,
+        costUsd: res.usage.costUsd,
+        spec: {
+          prompt,
+          refs,
+          fixDelta: input.fixDelta,
+          area: mask ? area : null,
+          autoArea: Boolean(mask && !input.area),
+        },
+        refRoles: refs.map((r) => r.role),
       });
     },
 

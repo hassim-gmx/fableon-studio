@@ -46,3 +46,13 @@ flipped. Now:
   an area are unmasked but still use the edit prompt.
 - A re-review sees the earlier version, the requested change and what passed before, and may only
   fail a previously passing check if the edit visibly broke it.
+
+## Addendum 2 (28 Nov): patch edits
+Even with a mask, the image model re-renders the whole frame, so a hand fix could change a face.
+A change to one area is now a patch: only a crop around the area (with context) goes to the model,
+edited at a small size with at most 2 character references, and the result is pasted back in code
+with a feathered edge (`@storyforge/compose` `patchInput` / `patchApply`). Pixels outside the area
+are the original pixels. When no area is given, a cheap low-detail vision call (`panel locate`)
+finds it; a change that affects the whole frame still redraws the panel. Fine-tuning the image model
+is not needed: the Bible is the knowledge, the library is the reference data, and the version chain
+is the memory.
