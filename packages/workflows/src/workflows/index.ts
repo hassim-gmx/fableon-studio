@@ -5,4 +5,4 @@ export { intakeWorkflow } from "./intake";
 export { assetWorkflow, libraryWorkflow } from "./library";
 export { sceneBoardWorkflow, storyboardsWorkflow } from "./storyboard";
 export { notifyWorkflow } from "./notify";
-export { keyframeRunWorkflow } from "./keyframes";
+export { keyframeRedrawWorkflow, keyframeRunWorkflow } from "./keyframes";

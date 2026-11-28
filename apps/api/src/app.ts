@@ -54,6 +54,14 @@ import {
   replyToThread,
   setThreadStatus,
 } from "./services/comments";
+import {
+  approveKeyframe,
+  approvePassed,
+  getAnimatic,
+  getKeyframes,
+  getSceneSrt,
+  redrawKeyframe,
+} from "./services/keyframes";
 import { approvePlan, editBibleFile, getPlan, startIntake } from "./services/plan";
 import { cancelRun, continueRun, getPreflight, getRun, resumeRun, startRun } from "./services/runs";
 import { confirmPlannerUpload, issuePlannerUpload } from "./services/uploads";
@@ -940,6 +948,86 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       return { status: 202, body: { status: "cancelling" } };
     });
     return reply.status(result.status).send(result.body);
+  });
+
+  // --- Review keyframes and animatic (Phase 7) ---------------------------------------------------
+  const keyframeParams = z.object({ projectId: z.uuid(), keyframeId: z.uuid() });
+  const pct100 = z.number().min(0).max(100);
+
+  app.get("/v1/projects/:projectId/keyframes", async (req) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    return getKeyframes(deps.db, deps.store, principal, projectId);
+  });
+
+  app.post("/v1/projects/:projectId/keyframes/:keyframeId/approve", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId, keyframeId } = keyframeParams.parse(req.params);
+    const { override } = z.object({ override: z.boolean().default(false) }).parse(req.body ?? {});
+    const result = await idempotent(req, principal, "keyframe.approve", async () => {
+      await approveKeyframe(deps.db, deps.redis, principal, projectId, keyframeId, override);
+      return { status: 202, body: { status: "approved" } };
+    });
+    return reply.status(result.status).send(result.body);
+  });
+
+  app.post("/v1/projects/:projectId/keyframes/approve-passed", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    const { sceneId } = z
+      .object({ sceneId: z.uuid().nullable().default(null) })
+      .parse(req.body ?? {});
+    const result = await idempotent(req, principal, "keyframe.approve_passed", async () => ({
+      status: 202,
+      body: await approvePassed(deps.db, deps.redis, principal, projectId, sceneId),
+    }));
+    return reply.status(result.status).send(result.body);
+  });
+
+  app.post("/v1/projects/:projectId/keyframes/:keyframeId/redraw", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId, keyframeId } = keyframeParams.parse(req.params);
+    const change = z
+      .object({
+        comment: z.string().trim().min(3, "Say what to change in a few words").max(400),
+        area: z
+          .object({ x: pct100, y: pct100, w: pct100.min(2), h: pct100.min(2) })
+          .nullable()
+          .default(null),
+      })
+      .parse(req.body);
+    const result = await idempotent(req, principal, "keyframe.redraw", async () => {
+      await redrawKeyframe(
+        deps.db,
+        deps.redis,
+        await deps.temporal(),
+        principal,
+        projectId,
+        keyframeId,
+        deps.queuePrefix,
+        change,
+      );
+      return { status: 202, body: { status: "redrawing" } };
+    });
+    return reply.status(result.status).send(result.body);
+  });
+
+  app.get("/v1/projects/:projectId/animatic", async (req) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    return getAnimatic(deps.db, deps.store, principal, projectId);
+  });
+
+  app.get("/v1/projects/:projectId/animatic/:scene.srt", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId, scene } = z
+      .object({ projectId: z.uuid(), scene: z.string().regex(/^S\d{2}$/) })
+      .parse(req.params);
+    const srt = await getSceneSrt(deps.db, principal, projectId, scene);
+    return reply
+      .header("Content-Type", "application/x-subrip; charset=utf-8")
+      .header("Content-Disposition", `attachment; filename="${scene}.srt"`)
+      .send(srt);
   });
 
   registerClerkWebhooks(app, {

@@ -221,12 +221,31 @@ export interface KeyframeActivities {
       baseKeyframeId: string | null;
       /** For an end frame: the start keyframe it continues from. */
       startKeyframeId: string | null;
+      /** Version number of the new row when a person asks for a redraw (attempt stays 1). */
+      rowAttempt?: number;
+      /** A person's change: limited to this area, or to the area a locate call finds. */
+      area?: Area | null;
+      human?: boolean;
     },
   ): Promise<string>;
   /** One review call for a scene's keyframes; neighbours and panels give continuity. */
   keyframeReview(
     input: RunRef & { sceneId: string; keyframeIds: string[]; attempt: number },
   ): Promise<KeyframeResult[]>;
+  /** Set one keyframe's status (a redraw in progress, or restoring it afterwards). */
+  keyframeMark(
+    input: RunRef & {
+      keyframeId: string;
+      status:
+        | "generating"
+        | "awaiting_approval"
+        | "needs_human"
+        | "approved"
+        | "in_review"
+        | "failed"
+        | "queued";
+    },
+  ): Promise<void>;
   /** A keyframe that could not be drawn goes to a person instead of failing the run. */
   keyframeNeedsHuman(
     input: RunRef & { item: RunItem; attempt: number; note: string },

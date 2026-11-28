@@ -160,7 +160,7 @@ describe("comments and mentions", () => {
     });
     expect(resolved.statusCode).toBe(200);
     const open = await app.inject({
-      url: `${base}/threads?status=open`,
+      url: `${base}/threads?status=open&targetType=panel&targetId=${SHOT}`,
       headers: as(KAVIN.clerk),
     });
     expect(open.json<{ items: unknown[] }>().items).toHaveLength(0);

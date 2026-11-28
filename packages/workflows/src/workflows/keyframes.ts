@@ -268,3 +268,59 @@ function failureMessage(err: unknown): string {
   const msg = c instanceof ApplicationFailure || c instanceof Error ? c.message : "";
   return msg ? `Something went wrong (${msg.slice(0, 160)}).` : "Something went wrong.";
 }
+
+export interface KeyframeRedrawInput {
+  tenantId: string;
+  projectId: string;
+  runId: string;
+  queuePrefix: string;
+  /** The keyframe the person wants changed; the new version continues from it. */
+  keyframeId: string;
+  previousStatus: "awaiting_approval" | "needs_human" | "approved" | "in_review" | "failed";
+  item: RunItem;
+  sceneId: string;
+  comment: string;
+  area: { x: number; y: number; w: number; h: number } | null;
+  rowAttempt: number;
+}
+
+/**
+ * A person's redraw of one keyframe (Review keyframes): an edit of that version, limited to an
+ * area when there is one, then one review with the scene for continuity. A person asked, so it
+ * is a new round (attempt 1 at the gateway) saved as the next version.
+ */
+export async function keyframeRedrawWorkflow(input: KeyframeRedrawInput): Promise<void> {
+  const ref = { tenantId: input.tenantId, projectId: input.projectId, runId: input.runId };
+  const text = acts(input.queuePrefix, "text");
+  const image = acts(input.queuePrefix, "image");
+  const vision = acts(input.queuePrefix, "vision");
+  await text.keyframeMark({ ...ref, keyframeId: input.keyframeId, status: "generating" });
+  try {
+    const id = await image.keyframeGenerate({
+      ...ref,
+      item: input.item,
+      attempt: 1,
+      rowAttempt: input.rowAttempt,
+      fixDelta: input.comment,
+      baseKeyframeId: input.keyframeId,
+      startKeyframeId: null,
+      area: input.area,
+      human: true,
+    });
+    await vision.keyframeReview({ ...ref, sceneId: input.sceneId, keyframeIds: [id], attempt: 1 });
+    await text.runEvent({
+      ...ref,
+      text: `${input.item.code}: redrawn with "${input.comment}".`,
+      sceneId: input.sceneId,
+    });
+  } catch (err) {
+    await text.runEvent({
+      ...ref,
+      text: `${input.item.code}: the redraw did not finish. ${failureMessage(err)}`,
+      sceneId: input.sceneId,
+    });
+  } finally {
+    // The earlier version keeps its own state; the new version carries the result.
+    await text.keyframeMark({ ...ref, keyframeId: input.keyframeId, status: input.previousStatus });
+  }
+}

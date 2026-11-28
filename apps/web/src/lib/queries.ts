@@ -633,6 +633,7 @@ export const useCreateThread = (projectId: string) =>
       targetId: string;
       targetVersionId?: string | null;
       area?: Area | null;
+      atSeconds?: number | null;
       kind?: "comment" | "change";
       body: string;
       mentions: string[];
@@ -861,5 +862,172 @@ export function useRunAction(projectId: string, action: "continue" | "cancel" | 
       void qc.invalidateQueries({ queryKey: runKey(projectId) });
       void qc.invalidateQueries({ queryKey: qk.project(projectId) });
     },
+  });
+}
+
+// --- Review keyframes and animatic --------------------------------------------------------------
+
+export interface KeyframeCheck {
+  name: string;
+  verdict: string;
+  issue: string;
+  fix: string | null;
+  region: Area | null;
+}
+export interface KeyframeVersion {
+  id: string;
+  version: number;
+  url: string | null;
+  status: string;
+  createdAt: string;
+  comment: string | null;
+  review: {
+    verdict: string;
+    score: number;
+    note: string;
+    checks: KeyframeCheck[];
+    suggestions: string[];
+    fixArea: Area | null;
+    scorer: "on" | "off";
+  } | null;
+  costUsd: number;
+  quality: string | null;
+}
+export interface KeyframeItem {
+  shotId: string;
+  code: string;
+  slot: "start" | "end";
+  label: string;
+  runId: string;
+  status: string;
+  panelUrl: string | null;
+  openComments: number;
+  current: KeyframeVersion;
+  versions: KeyframeVersion[];
+}
+export interface KeyframesView {
+  canEdit: boolean;
+  redrawEstimateUsd: number;
+  scenes: {
+    sceneId: string;
+    code: string;
+    name: string;
+    total: number;
+    approved: number;
+    passed: number;
+    needsHuman: number;
+    items: KeyframeItem[];
+  }[];
+}
+
+export const keyframesKey = (id: string) => ["keyframes", id] as const;
+
+export function useKeyframes(projectId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keyframesKey(projectId),
+    queryFn: () => api<KeyframesView>(`/v1/projects/${projectId}/keyframes`),
+    refetchInterval: (q) =>
+      q.state.data?.scenes.some((s) =>
+        s.items.some((i) => ["generating", "in_review"].includes(i.status)),
+      )
+        ? 5000
+        : 5 * 60_000,
+  });
+}
+
+function useKeyframeMutation<V>(
+  projectId: string,
+  fn: (api: ReturnType<typeof useApi>, v: V) => Promise<unknown>,
+  optimistic?: (v: V, item: KeyframeItem) => KeyframeItem | null,
+) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: V) => fn(api, v),
+    onMutate: async (v: V) => {
+      if (!optimistic) return { prev: undefined };
+      await qc.cancelQueries({ queryKey: keyframesKey(projectId) });
+      const prev = qc.getQueryData<KeyframesView>(keyframesKey(projectId));
+      if (prev)
+        qc.setQueryData<KeyframesView>(keyframesKey(projectId), {
+          ...prev,
+          scenes: prev.scenes.map((s) => ({
+            ...s,
+            items: s.items.map((i) => optimistic(v, i) ?? i),
+          })),
+        });
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(keyframesKey(projectId), ctx.prev),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: keyframesKey(projectId) });
+      void qc.invalidateQueries({ queryKey: ["animatic", projectId] });
+      void qc.invalidateQueries({ queryKey: qk.project(projectId) });
+    },
+  });
+}
+
+export const useApproveKeyframe = (projectId: string) =>
+  useKeyframeMutation<{ keyframeId: string; override: boolean }>(
+    projectId,
+    (api, v) =>
+      api(`/v1/projects/${projectId}/keyframes/${v.keyframeId}/approve`, {
+        method: "POST",
+        body: { override: v.override },
+      }),
+    (v, i) => (i.current.id === v.keyframeId ? { ...i, status: "approved" } : null),
+  );
+
+export const useApprovePassed = (projectId: string) =>
+  useKeyframeMutation<{ sceneId: string | null }>(projectId, (api, v) =>
+    api(`/v1/projects/${projectId}/keyframes/approve-passed`, {
+      method: "POST",
+      body: { sceneId: v.sceneId },
+    }),
+  );
+
+export const useRedrawKeyframe = (projectId: string) =>
+  useKeyframeMutation<{ keyframeId: string; comment: string; area: Area | null }>(
+    projectId,
+    (api, v) =>
+      api(`/v1/projects/${projectId}/keyframes/${v.keyframeId}/redraw`, {
+        method: "POST",
+        body: { comment: v.comment, area: v.area },
+      }),
+    (v, i) => (i.current.id === v.keyframeId ? { ...i, status: "generating" } : null),
+  );
+
+export interface AnimaticShot {
+  shotId: string;
+  code: string;
+  seconds: number;
+  start: number;
+  end: number;
+  subtitle: string;
+  imageUrl: string | null;
+  endImageUrl: string | null;
+  source: "approved" | "keyframe" | "panel";
+}
+export interface AnimaticView {
+  duration: number;
+  scenes: {
+    sceneId: string;
+    code: string;
+    name: string;
+    start: number;
+    end: number;
+    shots: AnimaticShot[];
+  }[];
+}
+
+export function useAnimatic(projectId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ["animatic", projectId],
+    queryFn: () => api<AnimaticView>(`/v1/projects/${projectId}/animatic`),
+    // Signed image URLs live 10 minutes; refresh well before.
+    refetchInterval: 5 * 60_000,
+    staleTime: 60_000,
   });
 }

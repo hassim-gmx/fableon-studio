@@ -10,6 +10,7 @@ import { type Database, readBible, tables, withTenant } from "@storyforge/db";
 import type { Gateway } from "@storyforge/gateway";
 import {
   boardReview,
+  locateChange,
   PANEL_CHECK_LABELS,
   type PanelCheckResult,
   panelPasses,
@@ -60,6 +61,9 @@ panel and the references: needed, characters (exactly the cast), identity (faces
 wardrobe_props, expression, framing (matches the panel and spec), location_time, continuity (consistent with the other
 keyframes of the scene: props, hands, screen direction, light; this is the continuity pass), technical (anatomy, no
 artefacts, 16:9), story_rules, clean_frame (no text, letters, signatures or watermarks).
+Some judged keyframes are edits of an earlier version; the earlier version is attached and labelled with the change
+that was asked for. A check that passed on the earlier version stays pass unless the edit visibly broke it; do not raise
+new problems in parts of the image that did not change.
 For each check give: verdict; issue: what exactly is wrong, naming the person, object or part of the frame, or "" when
 it passes; fix: the smallest instruction that fixes it, or null; region: where the problem is, in percent of the image
 from the top-left ({x, y, w, h}), or null when it passes or is the whole frame.
@@ -67,6 +71,11 @@ score 0 to 100. note: one or two plain sentences for the creator. fixDelta: one 
 or null. suggestions: up to three short redraw instructions, the first fixing everything; [] when it passes cleanly.
 shotId: the label given for the keyframe (for example "S01_SH03" or "S01_SH03_end"). Images marked Context are other
 keyframes of the scene, for continuity only; do not return results for them.`;
+
+const LOCATE_SYSTEM = `You find where a requested change belongs in a keyframe of an animated film.
+region: a box around everything the change must repaint, in percent of the image from the top-left ({x, y, w, h}),
+including the whole object being changed and a little around it. wholeFrame: true only when the change affects most of
+the image (composition, camera, lighting, adding or moving a character); then region is null.`;
 
 const label = (code: string, slot: "start" | "end") => (slot === "end" ? `${code}_end` : code);
 
@@ -282,6 +291,8 @@ export function createRunActivities(deps: RunDeps): KeyframeActivities {
         prompt: string;
         refs: string[];
       };
+      // A person's redraw is saved as the next version; the gateway still sees attempt 1.
+      const rowAttempt = input.rowAttempt ?? input.attempt;
       const base = input.baseKeyframeId
         ? (await keyframeRows(input, [input.baseKeyframeId]))[0]?.k
         : undefined;
@@ -302,9 +313,56 @@ export function createRunActivities(deps: RunDeps): KeyframeActivities {
         const keep = checks
           .filter(([, c]) => c.verdict === "pass")
           .map(([k]) => (PANEL_CHECK_LABELS as Partial<Record<string, string>>)[k] ?? k);
-        const area = problemArea(
-          checks.filter(([, c]) => c.verdict !== "pass").map(([, c]) => c.region ?? null),
-        );
+        let area =
+          input.area ??
+          (input.human
+            ? null
+            : problemArea(
+                checks.filter(([, c]) => c.verdict !== "pass").map(([, c]) => c.region ?? null),
+              ));
+        // A person's change without an area: a cheap call finds where it belongs.
+        if (!area && input.human) {
+          const found = await gateway.vision({
+            tenantId: input.tenantId,
+            projectId: input.projectId,
+            runId: input.runId,
+            shotId: runUsageTag.keyframe(input.item.code),
+            step: "keyframe locate",
+            lane: "live",
+            attempt: input.attempt,
+            budget: caps,
+            messages: [
+              { role: "system", content: LOCATE_SYSTEM },
+              { role: "user", content: `Change: ${input.fixDelta}` },
+            ],
+            images: [{ key: base.imageKey, detail: "low" }],
+            schema: locateChange,
+            schemaName: "locate_change",
+            maxOutputTokens: 300,
+          });
+          if (!found.json.wholeFrame && found.json.region)
+            area = problemArea([found.json.region], 2);
+        }
+        // Memory: every change made along this keyframe's versions, so a redraw never undoes one.
+        const history: string[] = [];
+        let parent: string | null = base.id;
+        for (let depth = 0; parent && depth < 8; depth++) {
+          const row: { spec: unknown; parent: string | null } | undefined = (
+            await withTenant(db, input.tenantId, (tx) =>
+              tx
+                .select({
+                  spec: tables.keyframe.promptSpecJson,
+                  parent: tables.keyframe.parentKeyframeId,
+                })
+                .from(tables.keyframe)
+                .where(eq(tables.keyframe.id, parent ?? ""))
+                .limit(1),
+            )
+          )[0];
+          const fd = (row?.spec as { fixDelta?: string | null } | null)?.fixDelta;
+          if (fd) history.unshift(fd);
+          parent = row?.parent ?? null;
+        }
         const original = await store.get(base.imageKey);
         if (!original) throw new Error("The keyframe to fix is missing from storage");
         if (area) {
@@ -317,7 +375,7 @@ export function createRunActivities(deps: RunDeps): KeyframeActivities {
           const prompt = panelEditPrompt(shot, bible, {
             change: input.fixDelta,
             keep,
-            history: [],
+            history,
             masked: true,
             refCount: refs.length - 1,
             crop: true,
@@ -352,7 +410,7 @@ export function createRunActivities(deps: RunDeps): KeyframeActivities {
           const prompt = panelEditPrompt(shot, bible, {
             change: input.fixDelta,
             keep,
-            history: [],
+            history,
             masked: false,
             refCount: refs.length - 1,
           });
@@ -423,7 +481,7 @@ export function createRunActivities(deps: RunDeps): KeyframeActivities {
             refs: result.refs,
             panelVersionId: snap.panels[input.item.shotId]?.versionId,
           },
-          attempt: input.attempt,
+          attempt: rowAttempt,
           status: "in_review" as const,
           costUsd: result.cost,
         };
@@ -450,7 +508,7 @@ export function createRunActivities(deps: RunDeps): KeyframeActivities {
               eq(tables.keyframe.runId, input.runId),
               eq(tables.keyframe.shotId, input.item.shotId),
               eq(tables.keyframe.slot, input.item.slot),
-              eq(tables.keyframe.attempt, input.attempt),
+              eq(tables.keyframe.attempt, rowAttempt),
             ),
           )
           .limit(1);
@@ -496,6 +554,16 @@ export function createRunActivities(deps: RunDeps): KeyframeActivities {
         if (panel && k.slot === "start") {
           images.push({ key: panel, detail: "low" });
           labels.push(`Image ${images.length}: approved storyboard panel for ${code}`);
+        }
+        const change = (k.promptSpecJson as { fixDelta?: string | null } | null)?.fixDelta;
+        if (k.parentKeyframeId && change) {
+          const prev = (await keyframeRows(input, [k.parentKeyframeId]))[0]?.k;
+          if (prev?.imageKey) {
+            images.push({ key: prev.imageKey, detail: "low" });
+            labels.push(
+              `Image ${images.length}: earlier version of ${label(code, k.slot)}, before the edit. Change asked for: "${change}".`,
+            );
+          }
         }
       }
       for (const { k, code } of latestContext.values()) {
@@ -594,6 +662,18 @@ export function createRunActivities(deps: RunDeps): KeyframeActivities {
       });
       await changed(input);
       return out;
+    },
+
+    async keyframeMark(input) {
+      await withTenant(db, input.tenantId, (tx) =>
+        tx
+          .update(tables.keyframe)
+          .set({ status: input.status })
+          .where(
+            and(eq(tables.keyframe.id, input.keyframeId), eq(tables.keyframe.runId, input.runId)),
+          ),
+      );
+      await changed(input);
     },
 
     async keyframeNeedsHuman(input) {

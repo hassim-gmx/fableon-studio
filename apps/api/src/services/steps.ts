@@ -24,6 +24,8 @@ export interface StepInputs {
   boards?: Counts;
   /** Status of the latest keyframe run, if any. */
   run?: string | null;
+  /** Current keyframes: total, approved, and how many wait for a person. */
+  keyframes?: { total: number; approved: number; waiting: number };
 }
 
 interface Counts {
@@ -116,6 +118,24 @@ export function deriveSteps(input: StepInputs): DerivedProgress {
         meta: meta[run] ?? run,
       };
     }
+    const k = input.keyframes;
+    if (step === "keyframes" && k && k.total > 0) {
+      if (k.approved === k.total) return { step, label, state: "done", meta: "All approved" };
+      return {
+        step,
+        label,
+        state: "current",
+        meta:
+          k.waiting > 0 ? `${k.waiting} waiting on you` : `${k.approved} of ${k.total} approved`,
+      };
+    }
+    if (step === "animatic" && k && k.total > 0)
+      return {
+        step,
+        label,
+        state: k.approved === k.total ? "done" : "current",
+        meta: "Ready to play",
+      };
     return { step, label, state: "locked", meta: locked };
   });
 

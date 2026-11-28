@@ -3,7 +3,7 @@ import { Worker } from "@temporalio/worker";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { KeyframeActivities, NotifyActivities, RunScene } from "../src/activities";
 import { taskQueue } from "../src/queues";
-import { keyframeRunWorkflow } from "../src/workflows/keyframes";
+import { keyframeRedrawWorkflow, keyframeRunWorkflow } from "../src/workflows/keyframes";
 
 let env: TestWorkflowEnvironment;
 beforeAll(async () => {
@@ -65,6 +65,10 @@ function fakes(opts: { failFirst?: string[]; brokenDraw?: string; scenes?: RunSc
       return Promise.resolve();
     },
     runEvent: () => Promise.resolve(),
+    keyframeMark: (i) => {
+      log.push(`mark ${i.keyframeId} ${i.status}`);
+      return Promise.resolve();
+    },
     sceneApproveKeyframes: (i) => {
       log.push(`approve ${i.sceneId}`);
       return Promise.resolve(1);
@@ -229,5 +233,63 @@ describe("keyframe run workflow", () => {
     expect(log).toContain("review sc1 2");
     expect(log).not.toContain("review sc0 1");
     expect(log).toContain("status completed");
+  });
+});
+
+describe("keyframe redraw workflow", () => {
+  it("redraws as the next version (attempt 1 at the gateway), reviews it, restores the old version's state", async () => {
+    const { acts, log } = fakes();
+    const seen: unknown[] = [];
+    const generate = acts.keyframeGenerate.bind(acts);
+    acts.keyframeGenerate = (i) => {
+      seen.push({ rowAttempt: i.rowAttempt, attempt: i.attempt, human: i.human, area: i.area });
+      return generate(i);
+    };
+    const prefix = `r${Math.random().toString(36).slice(2, 7)}`;
+    const workers = await Promise.all([
+      Worker.create({
+        connection: env.nativeConnection,
+        taskQueue: taskQueue(prefix, "workflows"),
+        workflowsPath: new URL("../src/workflows/index.ts", import.meta.url).pathname,
+      }),
+      ...(["text", "vision", "image"] as const).map((q) =>
+        Worker.create({
+          connection: env.nativeConnection,
+          taskQueue: taskQueue(prefix, q),
+          activities: acts,
+        }),
+      ),
+    ]);
+    const runAll = workers.reduce<(p: Promise<unknown>) => Promise<unknown>>(
+      (wrap, w) => (p) => wrap(w.runUntil(p)),
+      (p) => p,
+    );
+    await runAll(
+      env.client.workflow.execute(keyframeRedrawWorkflow, {
+        taskQueue: taskQueue(prefix, "workflows"),
+        workflowId: `redraw-${prefix}`,
+        args: [
+          {
+            tenantId: "t",
+            projectId: "p",
+            runId: "r",
+            queuePrefix: prefix,
+            keyframeId: "k1",
+            previousStatus: "needs_human",
+            item: { shotId: "a", code: "S01_SH01", slot: "start" },
+            sceneId: "sc1",
+            comment: "softer light",
+            area: { x: 1, y: 2, w: 30, h: 30 },
+            rowAttempt: 3,
+          },
+        ],
+      }),
+    );
+    expect(seen).toEqual([
+      { rowAttempt: 3, attempt: 1, human: true, area: { x: 1, y: 2, w: 30, h: 30 } },
+    ]);
+    expect(log[0]).toBe("mark k1 generating");
+    expect(log).toContain("review sc1 1");
+    expect(log.at(-1)).toBe("mark k1 needs_human");
   });
 });

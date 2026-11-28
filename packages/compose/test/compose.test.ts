@@ -10,7 +10,10 @@ import {
   patchApply,
   patchBox,
   patchInput,
+  clock,
+  sceneSrt,
   shortAction,
+  timeline,
 } from "../src/index";
 
 describe("board layout (KICKOFF 6.3)", () => {
@@ -108,5 +111,65 @@ describe("patch edits (change one area, keep every other pixel)", () => {
     expect(px(200, 100)).toEqual([250, 0, 0]); // centre of the area: edited
     expect(px(5, 5)).toEqual([10, 120, 10]); // far outside: original
     expect(px(395, 195)).toEqual([10, 120, 10]);
+  });
+});
+
+describe("animatic timing and subtitles (sample S03)", () => {
+  const S03 = [
+    {
+      code: "S03_SH01",
+      seconds: 5,
+      dialogue: { speaker: "Theo", line: "Nothing ever happens up here." },
+      sound: "Evening crickets",
+    },
+    { code: "S03_SH02", seconds: 4, dialogue: null, sound: "A twig snaps" },
+    {
+      code: "S03_SH03",
+      seconds: 4,
+      dialogue: { speaker: "Theo", line: "Wolf! Please, this time it's real!" },
+      sound: "Echo, wind",
+    },
+    {
+      code: "S03_SH04",
+      seconds: 4,
+      dialogue: { speaker: "Ben", line: "Not again. Back to work." },
+      sound: "Hammer on anvil",
+    },
+    {
+      code: "S03_SH05",
+      seconds: 5,
+      dialogue: { speaker: "Theo", line: "Help! Somebody, help!" },
+      sound: "Bleating, running",
+    },
+    {
+      code: "S03_SH06",
+      seconds: 6,
+      dialogue: { speaker: "Mara", line: "Nobody believes a liar, even when he tells the truth." },
+      sound: "Crickets",
+    },
+  ];
+
+  it("plays each shot for its planned duration (S03 is 28 s)", () => {
+    const t = timeline(S03);
+    expect(t.map((s) => [s.start, s.end])).toEqual([
+      [0, 5],
+      [5, 9],
+      [9, 13],
+      [13, 17],
+      [17, 22],
+      [22, 28],
+    ]);
+  });
+
+  it("writes S03.srt with speakers, and the sound cue in brackets when nobody speaks", () => {
+    const srt = sceneSrt(S03);
+    expect(
+      srt.startsWith("1\n00:00:00,000 --> 00:00:05,000\nTHEO: Nothing ever happens up here.\n"),
+    ).toBe(true);
+    expect(srt).toContain("2\n00:00:05,000 --> 00:00:09,000\n[A twig snaps]\n");
+    expect(srt).toContain(
+      "6\n00:00:22,000 --> 00:00:28,000\nMARA: Nobody believes a liar, even when he tells the truth.\n",
+    );
+    expect(clock(50)).toBe("0:50");
   });
 });
