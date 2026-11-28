@@ -45,3 +45,7 @@ spike-output/
 
 # Database dumps from the restore drill (contain tenant data)
 backups/
+
+# Vercel CLI link (per machine)
+.vercel
+.env*

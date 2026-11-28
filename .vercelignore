@@ -1,0 +1,11 @@
+# Upload only source to Vercel; it installs and builds itself.
+node_modules
+**/node_modules
+**/.next
+**/.next-verify
+**/dist
+**/.turbo
+backups
+infra/.data
+docs/brief
+*.xlsx
