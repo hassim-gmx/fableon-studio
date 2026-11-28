@@ -20,6 +20,12 @@ import { uuidv7 } from "uuidv7";
 const MAX_BUFFERED_BYTES = 1024 * 1024;
 const HEARTBEAT_MS = 15_000;
 const PRESENCE_TTL_MS = 45_000;
+const PRESENCE_BATCH = 500;
+/**
+ * Streams one API instance holds before it refuses new ones with 503, so the load balancer sends
+ * them to another instance instead of this one running out of memory or file handles.
+ */
+export const MAX_STREAMS_PER_INSTANCE = Number(process.env.SSE_MAX_STREAMS ?? 12_000);
 const presenceKey = (projectId: string) => `sf:presence:${projectId}`;
 
 interface Client {
@@ -158,13 +164,20 @@ export class SseHub {
 
   private async tick(): Promise<void> {
     const expiry = Date.now() + PRESENCE_TTL_MS;
+    // Pipelined in batches: one round trip per 500 connections, not one per connection, so 10k
+    // streams refresh presence well inside the 15 s heartbeat even on a remote Redis.
+    let pipe = this.cmd.pipeline();
+    let queued = 0;
     for (const set of this.clients.values()) {
       for (const c of set) {
         c.res.write(": ping\n\n");
-        await this.cmd
-          .zadd(presenceKey(c.projectId), expiry, `${c.memberId}:${c.connId}`)
-          .catch(() => 0);
+        pipe.zadd(presenceKey(c.projectId), expiry, `${c.memberId}:${c.connId}`);
+        if (++queued % PRESENCE_BATCH === 0) {
+          await pipe.exec().catch(() => null);
+          pipe = this.cmd.pipeline();
+        }
       }
     }
+    if (queued % PRESENCE_BATCH !== 0) await pipe.exec().catch(() => null);
   }
 }

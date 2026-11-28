@@ -20,12 +20,18 @@ importers:
       '@storyforge/bible':
         specifier: workspace:*
         version: link:packages/bible
+      '@storyforge/compose':
+        specifier: workspace:*
+        version: link:packages/compose
       '@storyforge/db':
         specifier: workspace:*
         version: link:packages/db
       '@storyforge/gateway':
         specifier: workspace:*
         version: link:packages/gateway
+      '@storyforge/review':
+        specifier: workspace:*
+        version: link:packages/review
       '@storyforge/server-kit':
         specifier: workspace:*
         version: link:packages/server-kit

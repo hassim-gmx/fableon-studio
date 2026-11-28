@@ -42,3 +42,6 @@ spike-output/
 # Office lock files
 .~*
 ~$*
+
+# Database dumps from the restore drill (contain tenant data)
+backups/

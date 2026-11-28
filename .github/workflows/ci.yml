@@ -71,6 +71,8 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm typecheck
+      - name: Eval gate (offline quality checks on the sample, no model calls)
+        run: pnpm eval
       - run: pnpm test
       - run: pnpm build
 
@@ -90,6 +92,7 @@ jobs:
           context: .
           file: apps/${{ matrix.app }}/Dockerfile
           tags: storyforge-${{ matrix.app }}:${{ github.sha }}
+          build-args: GIT_SHA=${{ github.sha }}
           load: true
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}

@@ -1,0 +1,25 @@
+name: load
+
+# On demand only: load tests hit a real environment.
+on:
+  workflow_dispatch:
+    inputs:
+      api:
+        description: API base URL (staging)
+        required: true
+      project:
+        description: Project id to read
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: grafana/setup-k6-action@v1
+      - name: API reads, p95 under 300 ms
+        run: k6 run -e API="${{ inputs.api }}" -e PROJECT="${{ inputs.project }}" -e TOKEN="${{ secrets.LOAD_TEST_TOKEN }}" load/api.js

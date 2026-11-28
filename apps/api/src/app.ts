@@ -72,7 +72,7 @@ import {
 import { approvePlan, editBibleFile, getPlan, startIntake } from "./services/plan";
 import { cancelRun, continueRun, getPreflight, getRun, resumeRun, startRun } from "./services/runs";
 import { confirmPlannerUpload, issuePlannerUpload } from "./services/uploads";
-import { SseHub } from "./sse";
+import { MAX_STREAMS_PER_INSTANCE, SseHub } from "./sse";
 
 export interface AppDeps {
   db: Database;
@@ -104,6 +104,10 @@ declare module "fastify" {
   interface FastifyRequest {
     principal?: Principal;
   }
+  interface FastifyInstance {
+    /** Every route this app registered, so the security sweep test can walk all of them. */
+    routeList: { method: string; url: string }[];
+  }
 }
 
 const projectParams = z.object({ projectId: z.uuid() });
@@ -123,6 +127,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     },
     requestIdHeader: false,
     bodyLimit: 1024 * 1024,
+  });
+  const routeList: { method: string; url: string }[] = [];
+  app.decorate("routeList", routeList);
+  app.addHook("onRoute", (r) => {
+    for (const m of [r.method].flat()) if (m !== "HEAD") routeList.push({ method: m, url: r.url });
   });
 
   registerErrorHandler(app, deps.reportError);
@@ -254,6 +263,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       const principal = await authenticate(req);
       const { projectId } = projectParams.parse(req.params);
       await requireProject(principal, projectId);
+      // Full instance: refuse so the load balancer tries another; the client retries on its own.
+      if (hub.connectionCount >= MAX_STREAMS_PER_INSTANCE)
+        throw new HttpError(503, "Live updates are busy on this server. Retrying shortly.");
       const lastEventId = req.headers["last-event-id"];
       reply.hijack();
       const origin = req.headers.origin;

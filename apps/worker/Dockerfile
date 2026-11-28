@@ -13,7 +13,8 @@ RUN pnpm --filter @storyforge/worker build \
  && cp -r apps/worker/dist /out/dist
 
 FROM node:22.14.0-bookworm-slim AS runtime
-ENV NODE_ENV=production
+ARG GIT_SHA=dev
+ENV NODE_ENV=production GIT_SHA=$GIT_SHA
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./
 USER node

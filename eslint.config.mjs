@@ -15,6 +15,8 @@ export default tseslint.config(
       "packages/db/migrations/**",
       "docs/**",
       "modal/**",
+      // k6 scripts run in k6's JavaScript runtime, not Node or TypeScript.
+      "load/**",
     ],
   },
   js.configs.recommended,

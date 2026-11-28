@@ -1,0 +1,50 @@
+# Submission: Track 02
+
+Due Sunday 29 Nov 2026, 9 PM IST. What the brief asks for, and where it is.
+
+| Item | Brief asks | Where |
+| --- | --- | --- |
+| Code | A repository with a short README: how to run it, which models it calls, where keys go | This repository. `README.md`: Run it locally, Models it calls, Where keys go, Export and hand-off |
+| Demo | A video of 3 minutes or less, a person using the product from input to output | Script: `docs/DEMO.md`. Record and upload; add the link below |
+| Outputs | What the product produced from the sample input | The Export step on the sample project: one ZIP (library/, storyboards/ with review notes, keyframes/, subtitles/, manifest.json). Attach the ZIP or a link to it |
+| Usage log | A CSV of every model call: shot ID, step, model, tokens or GPU seconds, cost; total cost per shot | In the same ZIP: `usage-log.csv` (the brief's exact columns) and `cost-per-shot.csv`. Both total the ledger exactly |
+
+Links to fill in before submitting:
+
+- Repository: https://github.com/hassim-gmx/storyforge (default branch must contain the final work)
+- Demo video:
+- Outputs ZIP:
+
+## Requirements checklist
+
+| # | Requirement | Status |
+| --- | --- | --- |
+| 01 | Read the plan: every character, location and shot | Done (Import, Plan and Bible) |
+| 02 | Build the library; use an uploaded reference or generate one; creator approves; reused in every image | Done |
+| 03 | One board per scene, one 16:9 panel per shot, captioned with shot ID, action and dialogue | Done (captions composed in code) |
+| 04 | AI review of every panel against the plan | Done (per check, with what is wrong and a suggested fix) |
+| 05 | Fix single panels with a short comment | Done (whole panel, or one area as a patch) |
+| 06 | One high-quality 16:9 image per shot from its approved panel and the references; show each as soon as it is ready | Done (keyframe run, live monitor) |
+| 07 | Draft or final quality setting | Done (Draft, Standard, High on the run) |
+| Checkpoints | Each reference, each storyboard, each final image approved by a person | Done |
+| Rule 01 | Log every model call with tokens and cost, tagged with the shot ID | Done (gateway, `usage_log`) |
+| Rule 02 | A person approves before every expensive step | Done (estimates on every expensive button) |
+| Rule 03 | Keys private, never committed | Done (gitleaks in CI) |
+| Rule 04 | At most 2 automatic attempts, then a person | Done (gateway refuses attempt 3) |
+| Bonus | Expression sheets; continuity check across scenes | Done (faces the story needs; continuity in every review) |
+
+## Results on the sample
+
+- 3 scenes, 17 shots, 73 s; 34 library references; 3 boards; 19 keyframes (2 end frames).
+- Model spend for the project: $8.50 in 238 logged calls; $0.447 per approved keyframe with the
+  library, boards and every retry included. Whole budget used, including the spike and smoke
+  tests: $8.65 of $50 (`docs/SPEND.md`).
+- 47% of panels and 74% of keyframes right first time; 100% of keyframes passed review in the end.
+
+## Before submitting
+
+1. Merge the phase branches into `main` (each phase is a branch on top of the previous one;
+   `feature/phase-9-hardening` contains everything) so the default branch has the final code.
+2. Build a fresh export on the Export step and download the ZIP.
+3. Record the demo with `docs/DEMO.md`; upload it.
+4. Fill in the links above.

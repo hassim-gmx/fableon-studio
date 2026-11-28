@@ -1,3 +1,4 @@
+import { hostname } from "node:os";
 import { createServer } from "node:http";
 import { createDb } from "@storyforge/db";
 import { buildGateway } from "@storyforge/gateway";
@@ -17,6 +18,12 @@ import { createRunActivities } from "./run-activities";
 
 loadRootEnv();
 const env: WorkerEnv = parseEnv("worker", workerEnvSchema, process.env);
+/**
+ * Build shown in Temporal's worker identity, so every task in a workflow's history says which
+ * deploy ran it (set GIT_SHA in the image). Workflow code changes follow the patching rule in
+ * docs/runbooks/deploy.md, so runs that started on an older build replay safely.
+ */
+const BUILD = (process.env.GIT_SHA ?? "dev").slice(0, 12);
 const log = createLogger("worker", env.LOG_LEVEL);
 
 Runtime.install({ shutdownSignals: ["SIGINT", "SIGTERM"] });
@@ -94,12 +101,14 @@ const workers = await Promise.all(
           connection,
           namespace: env.TEMPORAL_NAMESPACE,
           taskQueue: taskQueue(env.TEMPORAL_TASK_QUEUE_PREFIX, q),
+          identity: `${hostname()}:${BUILD}:${q}`,
           ...workflowSource,
         })
       : Worker.create({
           connection,
           namespace: env.TEMPORAL_NAMESPACE,
           taskQueue: taskQueue(env.TEMPORAL_TASK_QUEUE_PREFIX, q),
+          identity: `${hostname()}:${BUILD}:${q}`,
           activities,
           maxConcurrentActivityTaskExecutions: concurrency[q] ?? 8,
         }),
