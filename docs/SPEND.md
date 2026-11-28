@@ -22,9 +22,10 @@ Budget: $50 (hard stop at $45).
 | 28 Nov | Your storyboard run, scene 1 (Railway): 7 panels, 5 automatic fixes, 3 board reviews | 15 | 105,848 | 8,927 | 12 | 0.8676 |
 | 28 Nov | Your panel changes on scene 1 (Railway): 5 redraws, 5 panel reviews | 10 | 51,177 | 5,866 | 5 | 0.3741 |
 | 28 Nov | Your storyboard runs, scenes 2 and 3 plus changes (Railway): 10 panels, 12 fixes, 3 area edits, 4 reviews | 29 | 186,643 | 24,389 | 20 | 1.4980 |
-| | **Total** | **223** | | | **122** | **6.7941** |
+| 28 Nov | Your last panel changes before approving the boards (Railway): patches, locates, fixes, reviews | 8 | 29,489 | 3,982 | 3 | 0.2031 |
+| | **Total** | **231** | | | **125** | **6.9972** |
 
-Remaining: about $43.21 of $50.
+Remaining: about $43.00 of $50.
 
 Note: panels cost about $0.064 each (up to 7 reference images per call), above the $0.045 estimate.
 
