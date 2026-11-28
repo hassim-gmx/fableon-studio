@@ -15,14 +15,14 @@ import {
 } from "@storyforge/shared";
 import { taskQueue } from "@storyforge/workflows";
 import type { Client as TemporalClient } from "@temporalio/client";
-import { desc, eq, sql } from "drizzle-orm";
+import { desc, eq, inArray, sql } from "drizzle-orm";
 import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import { uuidv7 } from "uuidv7";
 import { z } from "zod";
 import type { Authenticator, Principal } from "./auth";
 import { HttpError, registerErrorHandler } from "./errors";
 import { registerClerkWebhooks } from "./routes/webhooks";
-import { activityText } from "./services/audit";
+import { ACTIVITY_ACTIONS, activityText } from "./services/audit";
 import type { Directory } from "./services/directory";
 import {
   createProject,
@@ -333,6 +333,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         })
         .from(tables.auditEvent)
         .leftJoin(tables.member, eq(tables.member.id, tables.auditEvent.actorMemberId))
+        .where(inArray(tables.auditEvent.action, ACTIVITY_ACTIONS))
         .orderBy(desc(tables.auditEvent.createdAt))
         .limit(limit),
     );
@@ -343,7 +344,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
           id: e.id,
           actor: actor?.id ? { id: actor.id, displayName: actor.displayName } : null,
           action: e.action,
-          text: activityText(e.action),
+          text: activityText(e.action, e.detail),
           projectId: d.projectId ?? null,
           projectName: d.projectName ?? null,
           at: e.createdAt.toISOString(),

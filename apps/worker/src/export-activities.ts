@@ -455,6 +455,27 @@ export function createExportActivities(deps: ExportDeps): ExportActivities {
             })
             .where(eq(tables.exportJob.id, ref.exportId)),
         );
+        await withTenant(db, ref.tenantId, async (tx) => {
+          const requestedBy = (
+            await tx
+              .select({ by: tables.exportJob.requestedBy })
+              .from(tables.exportJob)
+              .where(eq(tables.exportJob.id, ref.exportId))
+              .limit(1)
+          )[0]?.by;
+          await tx.insert(tables.auditEvent).values({
+            tenantId: ref.tenantId,
+            actorMemberId: requestedBy ?? null,
+            action: "export.ready",
+            entityType: "export",
+            entityId: ref.exportId,
+            detail: {
+              projectId: ref.projectId,
+              projectName: d.project?.name ?? null,
+              files: files.length,
+            },
+          });
+        });
         await changed(ref.projectId);
         return { sizeBytes, files: files.length };
       } catch (err) {

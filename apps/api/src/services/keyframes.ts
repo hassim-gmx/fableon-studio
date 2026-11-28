@@ -8,6 +8,7 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Principal } from "../auth";
 import { HttpError } from "../errors";
 import { type CheckView, checkList, suggestionList } from "./boards";
+import { auditProject } from "./audit";
 import { getAccess } from "./projects";
 
 /**
@@ -260,6 +261,15 @@ export async function approveKeyframe(
       comment: failed ? "Accepted although the AI review did not pass" : null,
       actorMemberId: principal.memberId,
     });
+    await auditProject(tx, {
+      tenantId: principal.tenantId,
+      actorMemberId: principal.memberId,
+      action: failed ? "keyframe.accepted" : "keyframes.approved",
+      entityType: "keyframe",
+      entityId: keyframeId,
+      projectId,
+      detail: { shot: row.k.slot === "end" ? `${row.code} end` : row.code, count: 1 },
+    });
   });
   await changed(redis, projectId);
 }
@@ -299,6 +309,24 @@ export async function approvePassed(
       decision: "approved",
       comment: `Approved ${ids.length} passed keyframes`,
       actorMemberId: principal.memberId,
+    });
+    const sc = sceneId
+      ? (
+          await tx
+            .select({ code: tables.scene.code })
+            .from(tables.scene)
+            .where(eq(tables.scene.id, sceneId))
+            .limit(1)
+        )[0]
+      : undefined;
+    await auditProject(tx, {
+      tenantId: principal.tenantId,
+      actorMemberId: principal.memberId,
+      action: "keyframes.approved",
+      entityType: sceneId ? "scene" : "project",
+      entityId: sceneId ?? projectId,
+      projectId,
+      detail: { count: ids.length, scene: sc?.code ?? "" },
     });
     return ids.length;
   });

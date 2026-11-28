@@ -7,6 +7,7 @@ import type { Client as TemporalClient } from "@temporalio/client";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Principal } from "../auth";
 import { HttpError } from "../errors";
+import { auditProject } from "./audit";
 import { getAccess } from "./projects";
 
 const pricing = new Pricing();
@@ -242,6 +243,25 @@ export async function decideAsset(
     }
   });
   await signalAsset(temporal, assetId, { ...d, memberId: principal.memberId });
+  if (d.decision === "approve")
+    await withTenant(db, principal.tenantId, async (tx) => {
+      const a = (
+        await tx
+          .select({ name: tables.asset.name })
+          .from(tables.asset)
+          .where(eq(tables.asset.id, assetId))
+          .limit(1)
+      )[0];
+      await auditProject(tx, {
+        tenantId: principal.tenantId,
+        actorMemberId: principal.memberId,
+        action: "library.approved",
+        entityType: "asset",
+        entityId: assetId,
+        projectId,
+        detail: { name: a?.name ?? "", count: 1 },
+      });
+    });
   await markWorking(
     db,
     redis,
@@ -356,7 +376,20 @@ export async function approveCategory(
         .where(and(eq(tables.asset.projectId, projectId), inArray(tables.asset.id, failed))),
     );
   }
-  return { approved: ids.length - failed.length };
+  const approved = ids.length - failed.length;
+  if (approved > 0)
+    await withTenant(db, principal.tenantId, (tx) =>
+      auditProject(tx, {
+        tenantId: principal.tenantId,
+        actorMemberId: principal.memberId,
+        action: "library.approved",
+        entityType: "project",
+        entityId: projectId,
+        projectId,
+        detail: { count: approved, kind },
+      }),
+    );
+  return { approved };
 }
 
 export async function registerUploadedReference(

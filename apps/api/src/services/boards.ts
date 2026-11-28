@@ -8,6 +8,7 @@ import type { Client as TemporalClient } from "@temporalio/client";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Principal } from "../auth";
 import { HttpError } from "../errors";
+import { auditProject } from "./audit";
 import { getAccess } from "./projects";
 
 const pricing = new Pricing();
@@ -498,13 +499,29 @@ export async function approvePanel(
     versionId,
     memberId: principal.memberId,
   });
-  // Show it at once; the workflow writes the same state and the audit row.
-  await withTenant(db, principal.tenantId, (tx) =>
-    tx
+  // Show it at once; the workflow writes the same state and the approval row.
+  await withTenant(db, principal.tenantId, async (tx) => {
+    await tx
       .update(tables.panelVersion)
       .set({ status: "approved" })
-      .where(eq(tables.panelVersion.id, versionId)),
-  );
+      .where(eq(tables.panelVersion.id, versionId));
+    const shot = (
+      await tx
+        .select({ code: tables.shot.code })
+        .from(tables.shot)
+        .where(eq(tables.shot.id, shotId))
+        .limit(1)
+    )[0];
+    await auditProject(tx, {
+      tenantId: principal.tenantId,
+      actorMemberId: principal.memberId,
+      action: "panel.approved",
+      entityType: "panel_version",
+      entityId: versionId,
+      projectId,
+      detail: { shot: shot?.code ?? "" },
+    });
+  });
   await publishProjectEvent(redis, {
     type: "project.updated",
     projectId,
@@ -615,5 +632,23 @@ export async function approveBoard(
     overridden: failed,
   });
   await markScene(db, redis, principal, projectId, sceneId, "approved", null);
+  await withTenant(db, principal.tenantId, async (tx) => {
+    const sc = (
+      await tx
+        .select({ code: tables.scene.code })
+        .from(tables.scene)
+        .where(eq(tables.scene.id, sceneId))
+        .limit(1)
+    )[0];
+    await auditProject(tx, {
+      tenantId: principal.tenantId,
+      actorMemberId: principal.memberId,
+      action: "board.approved",
+      entityType: "scene",
+      entityId: sceneId,
+      projectId,
+      detail: { scene: sc?.code ?? "", overridden: failed },
+    });
+  });
   return { overridden: failed };
 }

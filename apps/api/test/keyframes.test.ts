@@ -160,6 +160,23 @@ describe("review keyframes", () => {
   });
 });
 
+describe("recent activity", () => {
+  it("shows readable milestones and leaves out the run monitor's own lines", async () => {
+    await owner.query(
+      `insert into audit_event (id, tenant_id, action, entity_type, entity_id, detail)
+       values (gen_random_uuid(), $1, 'run.event', 'keyframe_run', $2, '{"text":"S01: drawing 8 keyframes."}')`,
+      [SEED.tenantId, RUN],
+    );
+    const res = await app.inject({ url: "/v1/activity?limit=50", headers: as(PRIYA.clerk) });
+    const items = res.json<{
+      items: { action: string; text: string; projectName: string | null }[];
+    }>().items;
+    expect(items.some((i) => i.action === "run.event")).toBe(false);
+    expect(items.some((i) => i.text === "accepted keyframe S07_SH02")).toBe(true);
+    expect(items.some((i) => i.text === "approved 1 keyframe in S07")).toBe(true);
+  });
+});
+
 describe("animatic", () => {
   it("times shots at the planner's durations with subtitles", async () => {
     const res = await app.inject({ url: `${base}/animatic`, headers: as(PRIYA.clerk) });

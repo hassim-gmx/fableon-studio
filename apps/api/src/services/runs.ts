@@ -8,6 +8,7 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import type { Principal } from "../auth";
 import { HttpError } from "../errors";
+import { auditProject } from "./audit";
 import { getAccess } from "./projects";
 
 const pricing = new Pricing();
@@ -236,6 +237,17 @@ export async function startRun(
     ],
     workflowIdReusePolicy: "REJECT_DUPLICATE",
   });
+  await withTenant(db, principal.tenantId, (tx) =>
+    auditProject(tx, {
+      tenantId: principal.tenantId,
+      actorMemberId: principal.memberId,
+      action: "run.started",
+      entityType: "keyframe_run",
+      entityId: runId,
+      projectId,
+      detail: { scenes: input.sceneCodes.length, keyframes: pre.estimate.keyframes },
+    }),
+  );
   return { runId };
 }
 

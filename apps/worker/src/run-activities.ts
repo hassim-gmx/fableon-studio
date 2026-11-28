@@ -708,6 +708,23 @@ export function createRunActivities(deps: RunDeps): KeyframeActivities {
           sql`select coalesce(sum(cost_usd), 0) as total from usage_log where run_id = ${input.runId}`,
         );
         const done = ["completed", "failed", "cancelled"].includes(input.status);
+        // Milestones for "Recent activity" (the monitor's own lines are run.event).
+        if (done) {
+          const p = (
+            await tx
+              .select({ name: tables.project.name })
+              .from(tables.project)
+              .where(eq(tables.project.id, input.projectId))
+              .limit(1)
+          )[0];
+          await tx.insert(tables.auditEvent).values({
+            tenantId: input.tenantId,
+            action: input.status === "completed" ? "run.finished" : "run.stopped",
+            entityType: "keyframe_run",
+            entityId: input.runId,
+            detail: { projectId: input.projectId, projectName: p?.name ?? null, note: input.note },
+          });
+        }
         await tx
           .update(tables.keyframeRun)
           .set({

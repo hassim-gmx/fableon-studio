@@ -150,7 +150,7 @@ export function HomeView() {
                     <li key={a.id}>
                       {a.actor ? <Avatar id={a.actor.id} name={a.actor.displayName} /> : <span />}
                       <span>
-                        <b>{a.actor?.displayName.split(" ")[0] ?? "Someone"}</b> {a.text}
+                        <b>{a.actor?.displayName.split(" ")[0] ?? "StoryForge"}</b> {a.text}
                         <br />
                         <span className="tiny muted">
                           {a.projectName ? `${a.projectName}, ` : ""}
