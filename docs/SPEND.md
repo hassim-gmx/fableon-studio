@@ -25,9 +25,10 @@ Budget: $50 (hard stop at $45).
 | 28 Nov | Your last panel changes before approving the boards (Railway): patches, locates, fixes, reviews | 8 | 29,489 | 3,982 | 3 | 0.2031 |
 | 28 Nov | Keyframe run 1, S01 (Railway): 7 keyframes at standard quality, then stopped by a usage-tag bug before review | 7 | 53,222 | 3,528 | 7 | 0.5207 |
 | 28 Nov | Keyframe run 1, S01 resumed (Railway): S01_SH03 end frame, one fix, 2 scene reviews | 4 | 34,853 | 5,589 | 2 | 0.2039 |
-| | **Total** | **242** | | | **134** | **7.7218** |
+| 28 Nov | Keyframe run 1, S02 and S03 (Railway): 11 keyframes and fixes, reviews | 15 | 117,654 | 14,319 | 11 | 0.9324 |
+| | **Total** | **257** | | | **145** | **8.6542** |
 
-Remaining: about $42.28 of $50.
+Remaining: about $41.35 of $50. Keyframe run 1 in total: 29 calls, $1.8685 (estimate $1.98), 19 keyframes: 16 passed, 3 need a person.
 
 Note: panels cost about $0.064 each (up to 7 reference images per call), above the $0.045 estimate.
 
