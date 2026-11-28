@@ -387,8 +387,15 @@ export interface PanelVersion {
     verdict: string;
     score: number;
     note: string;
-    checks: { name: string; verdict: string; issue: string; fix: string | null }[];
+    checks: {
+      name: string;
+      verdict: string;
+      issue: string;
+      fix: string | null;
+      region: Area | null;
+    }[];
     suggestions: string[];
+    fixArea: Area | null;
   } | null;
 }
 export interface Panel {

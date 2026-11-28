@@ -95,6 +95,11 @@ export const panelCheck = z.object({
   issue: z.string().max(300),
   /** The smallest change that fixes it, phrased as an instruction. Null when it passes. */
   fix: z.string().max(300).nullable(),
+  /**
+   * Where the problem is, in percent of the image (0 to 100), so the fix can be limited to that
+   * area and nothing else is repainted. Null when it passes or when the problem is the whole frame.
+   */
+  region: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }).nullable(),
 });
 export type PanelCheckResult = z.infer<typeof panelCheck>;
 
@@ -114,6 +119,45 @@ export const panelReview = z.object({
   suggestions: z.array(z.string().max(240)).max(3),
 });
 export type PanelReview = z.infer<typeof panelReview>;
+
+/** Plain names for panel checks, used in prompts ("keep these right") and on screen. */
+export const PANEL_CHECK_LABELS: Record<PanelCheck, string> = {
+  needed: "the shot's story beat",
+  characters: "exactly the right characters",
+  identity: "faces and hair match the references",
+  wardrobe_props: "clothing and props",
+  expression: "the expressions",
+  framing: "framing and camera angle",
+  location_time: "the place and time of day",
+  continuity: "continuity with the neighbouring panels",
+  technical: "anatomy and clean drawing",
+  story_rules: "the story rules",
+  clean_frame: "no text or marks in the image",
+};
+
+interface Region {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * One edit area covering every problem region, padded a little. Null when any problem has no
+ * region (it may be anywhere) or when the union covers most of the frame (a mask would not help).
+ */
+export function problemArea(regions: (Region | null)[], pad = 4): Region | null {
+  if (regions.length === 0 || regions.some((r) => r === null)) return null;
+  const rs = regions as Region[];
+  const clamp = (v: number) => Math.max(0, Math.min(100, v));
+  const x0 = clamp(Math.min(...rs.map((r) => r.x)) - pad);
+  const y0 = clamp(Math.min(...rs.map((r) => r.y)) - pad);
+  const x1 = clamp(Math.max(...rs.map((r) => r.x + r.w)) + pad);
+  const y1 = clamp(Math.max(...rs.map((r) => r.y + r.h)) + pad);
+  const area = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  if (area.w < 2 || area.h < 2 || area.w * area.h > 6000) return null;
+  return area;
+}
 
 export const boardReview = z.object({
   panels: z.array(panelReview),

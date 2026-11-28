@@ -1,6 +1,7 @@
 import { captionLine, shortAction } from "@storyforge/compose/text";
 import { type Database, tables, withTenant } from "@storyforge/db";
 import { Pricing } from "@storyforge/gateway/pricing";
+import { problemArea } from "@storyforge/review";
 import { type ObjectStore, publishProjectEvent, type Redis } from "@storyforge/server-kit";
 import { boardWorkflowIdFor, storyboardsWorkflowId, taskQueue } from "@storyforge/workflows";
 import type { Client as TemporalClient } from "@temporalio/client";
@@ -36,6 +37,8 @@ export interface PanelVersionView {
     checks: CheckView[];
     /** Ready-to-use redraw instructions; the first fixes every failed or warned check. */
     suggestions: string[];
+    /** One area covering every problem, for "Fix all"; null when a problem could be anywhere. */
+    fixArea: Region | null;
   } | null;
 }
 
@@ -46,6 +49,25 @@ export interface CheckView {
   issue: string;
   /** The suggested change, or null. */
   fix: string | null;
+  /** Where the problem is, in percent of the image; the fix is limited to this area. */
+  region: Region | null;
+}
+
+interface Region {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+function regionOf(v: unknown): Region | null {
+  const r = v as Partial<Region> | null | undefined;
+  if (!r || [r.x, r.y, r.w, r.h].some((n) => typeof n !== "number")) return null;
+  const c = (n: number) => Math.max(0, Math.min(100, n));
+  const x = c(r.x ?? 0);
+  const y = c(r.y ?? 0);
+  const out = { x, y, w: Math.min(100 - x, c(r.w ?? 0)), h: Math.min(100 - y, c(r.h ?? 0)) };
+  return out.w >= 1 && out.h >= 1 ? out : null;
 }
 
 export interface PanelView {
@@ -96,13 +118,19 @@ export function checkList(json: unknown): CheckView[] {
   if (!json || typeof json !== "object" || Array.isArray(json)) return [];
   return Object.entries(json as Record<string, unknown>)
     .map(([name, v]): CheckView => {
-      if (typeof v === "string") return { name, verdict: v, issue: "", fix: null };
-      const o = (v ?? {}) as { verdict?: unknown; issue?: unknown; fix?: unknown };
+      if (typeof v === "string") return { name, verdict: v, issue: "", fix: null, region: null };
+      const o = (v ?? {}) as {
+        verdict?: unknown;
+        issue?: unknown;
+        fix?: unknown;
+        region?: unknown;
+      };
       return {
         name,
         verdict: typeof o.verdict === "string" ? o.verdict : "warn",
         issue: typeof o.issue === "string" ? o.issue : "",
         fix: typeof o.fix === "string" && o.fix ? o.fix : null,
+        region: o.verdict === "pass" ? null : regionOf(o.region),
       };
     })
     .sort((a, b) => (ORDER[a.verdict] ?? 1) - (ORDER[b.verdict] ?? 1));
@@ -193,7 +221,7 @@ export async function getBoards(
           url: await sign(v.imageKey),
           costUsd: v.costUsd,
           createdAt: v.createdAt.toISOString(),
-          origin: !spec.fixDelta ? "draw" : spec.area ? "area" : human ? "change" : "fix",
+          origin: !spec.fixDelta ? "draw" : !human ? "fix" : spec.area ? "area" : "change",
           comment: spec.fixDelta ?? null,
           approved: v.status === "approved",
           review: r
@@ -203,6 +231,11 @@ export async function getBoards(
                 note: r.note,
                 checks: checkList(r.checksJson),
                 suggestions: r.verdict === "pass" ? [] : suggestionList(r.scoresJson, r.fixDelta),
+                fixArea: problemArea(
+                  checkList(r.checksJson)
+                    .filter((c) => c.verdict !== "pass")
+                    .map((c) => c.region),
+                ),
               }
             : null,
         });

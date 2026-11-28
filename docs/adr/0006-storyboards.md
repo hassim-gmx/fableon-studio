@@ -34,3 +34,15 @@ and many projects run at once.
   `ALLOW_DUPLICATE_FAILED_ONLY` and keeps drawn panels.
 - Compose work (CPU, native code) scales separately from model queues.
 - Watch: one review call per scene grows with panel count; above about 12 panels split the call.
+
+## Addendum (28 Nov): edits change only what was asked
+Redraws re-sent the full panel prompt and every reference, so the model repainted the whole frame
+and new problems appeared; the reviewer then judged the new image from scratch, so passing checks
+flipped. Now:
+- An edit uses `panelEditPrompt`: only the change, a keep list (checks that passed), and every
+  earlier change along the version chain (the panel's memory). References are cut to the cast.
+- The reviewer returns a `region` per problem. Automatic fixes and picked suggestions are masked
+  to those regions (`problemArea`), so pixels outside stay as they were. Free-text changes without
+  an area are unmasked but still use the edit prompt.
+- A re-review sees the earlier version, the requested change and what passed before, and may only
+  fail a previously passing check if the edit visibly broke it.

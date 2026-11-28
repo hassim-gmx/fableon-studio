@@ -1,8 +1,21 @@
-import { panelPrompt, panelRefSlugs, type ShotFile } from "@storyforge/bible";
+import {
+  panelEditPrompt,
+  panelEditRefSlugs,
+  panelPrompt,
+  panelRefSlugs,
+  type ShotFile,
+} from "@storyforge/bible";
 import { areaMask, captionLine, composeBoard, imageSize, shortAction } from "@storyforge/compose";
 import { type Database, readBible, tables, withTenant } from "@storyforge/db";
 import type { Gateway } from "@storyforge/gateway";
-import { boardReview, panelPasses } from "@storyforge/review";
+import {
+  boardReview,
+  PANEL_CHECK_LABELS,
+  type PanelCheck,
+  type PanelCheckResult,
+  panelPasses,
+  problemArea,
+} from "@storyforge/review";
 import {
   contentKey,
   type ObjectStore,
@@ -33,7 +46,12 @@ artefacts, 16:9), story_rules (the story rules hold), clean_frame (no text, lett
 For each check give: verdict; issue: what exactly is wrong or missing, naming the person, object or part of the frame
 (for example "Theo's crook is missing from his right hand"), or "" when it passes; fix: the smallest instruction that
 fixes it, written so it can be sent straight to the image model (for example "Put the wooden crook in Theo's right
-hand"), or null when it passes.
+hand"), or null when it passes; region: where the problem is, as percentages of the image from the top-left
+({x, y, w, h}, 0 to 100), drawn tight around the problem, or null when it passes or the problem is the whole frame.
+Some judged panels are edits of an earlier version; the earlier version is attached and labelled with the change that
+was asked for. For those: the edit was meant to change only what was asked. A check that passed on the earlier version
+stays pass unless the edit visibly broke it, so compare the two images before failing it. Do not raise new problems in
+parts of the image that did not change. Check the requested change itself carefully.
 score 0 to 100. note: one or two plain sentences for the creator. fixDelta: one instruction that fixes every failed
 check, or null. suggestions: up to three short redraw instructions the creator can click, the first fixing every failed
 or warned check together, the others fixing the most important single issue or offering an alternative; [] when the
@@ -83,6 +101,67 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
       type: "project.updated",
       projectId: ref.projectId,
       at: new Date().toISOString(),
+    });
+  }
+
+  /** Checks stored on a review, read in the current or the older (verdict only) shape. */
+  function storedChecks(json: unknown): [PanelCheck, PanelCheckResult][] {
+    if (!json || typeof json !== "object") return [];
+    return Object.entries(json as Record<string, unknown>).map(([k, v]) => [
+      k as PanelCheck,
+      typeof v === "string"
+        ? { verdict: v as PanelCheckResult["verdict"], issue: "", fix: null, region: null }
+        : (v as PanelCheckResult),
+    ]);
+  }
+
+  /**
+   * A panel's memory for an edit: what already passed on the version being edited, where its
+   * problems are, and every change made along its version chain (oldest first).
+   */
+  async function editContext(ref: LibraryRef, versionId: string) {
+    return withTenant(db, ref.tenantId, async (tx) => {
+      const chain: { fixDelta: string | null; reviewId: string | null }[] = [];
+      let id: string | null = versionId;
+      for (let depth = 0; id && depth < 8; depth++) {
+        const row: { parent: string | null; spec: unknown; reviewId: string | null } | undefined = (
+          await tx
+            .select({
+              parent: tables.panelVersion.parentVersionId,
+              spec: tables.panelVersion.promptSpecJson,
+              reviewId: tables.panelVersion.reviewId,
+            })
+            .from(tables.panelVersion)
+            .where(eq(tables.panelVersion.id, id))
+            .limit(1)
+        )[0];
+        if (!row) break;
+        chain.push({
+          fixDelta: (row.spec as { fixDelta?: string | null } | null)?.fixDelta ?? null,
+          reviewId: row.reviewId,
+        });
+        id = row.parent;
+      }
+      const reviewId = chain[0]?.reviewId;
+      const review = reviewId
+        ? (
+            await tx
+              .select({ checks: tables.review.checksJson })
+              .from(tables.review)
+              .where(eq(tables.review.id, reviewId))
+              .limit(1)
+          )[0]
+        : undefined;
+      const checks = storedChecks(review?.checks);
+      return {
+        keep: checks
+          .filter(([, c]) => c.verdict === "pass")
+          .map(([k]) => (PANEL_CHECK_LABELS as Partial<Record<string, string>>)[k] ?? k),
+        problems: checks.filter(([, c]) => c.verdict !== "pass").map(([, c]) => c.region ?? null),
+        history: [
+          ...new Set(chain.map((c) => c.fixDelta).filter((x): x is string => !!x)),
+        ].reverse(),
+      };
     });
   }
 
@@ -157,13 +236,18 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
           refs.push({ key: b.key, role: "base" });
         }
       }
-      for (const slug of panelRefSlugs(shot, new Set(locked.keys()))) {
+      // An edit copies Image 1 and changes one thing; a first draw composes from the references.
+      const edit = baseVersion ? await editContext(input, baseVersion.id) : null;
+      const slugs = edit
+        ? panelEditRefSlugs(shot, new Set(locked.keys()))
+        : panelRefSlugs(shot, new Set(locked.keys()));
+      for (const slug of slugs) {
         const key = locked.get(slug);
         if (key) refs.push({ key, role: slug });
       }
-      // Pilot panels as extra references for later scenes: the pilot panel sharing this place and most cast.
+      // Pilot panels as extra references for later scenes (first draws only).
       let hasPrevious = false;
-      if (input.pilotSceneCode && refs.length < 7) {
+      if (!edit && input.pilotSceneCode && refs.length < 7) {
         const pilot = await withTenant(db, input.tenantId, (tx) =>
           tx
             .select({
@@ -198,24 +282,36 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
         }
       }
 
+      // Limit the change to an area: the one the person dragged or picked, or, for an automatic
+      // fix, the reviewer's problem regions. Everything outside the mask stays as it was.
+      const area = input.area ?? (edit && input.attempt > 1 ? problemArea(edit.problems) : null);
       let mask: { key: string } | undefined;
-      if (input.area && baseVersion) {
+      if (area && baseVersion) {
         const bytes = await store.get(baseVersion.key);
         if (bytes) {
           const { width, height } = await imageSize(bytes);
-          const png = await areaMask(width, height, input.area);
+          const png = await areaMask(width, height, area);
           const key = contentKey(input.tenantId, "masks", sha256(png), "png");
           await store.put(key, png, "image/png");
           mask = { key };
         }
       }
 
-      const prompt = panelPrompt(shot, bible, { fixDelta: input.fixDelta, hasPrevious });
+      const prompt =
+        edit && input.fixDelta
+          ? panelEditPrompt(shot, bible, {
+              change: input.fixDelta,
+              keep: edit.keep,
+              history: edit.history,
+              masked: Boolean(mask),
+              refCount: refs.length - 1,
+            })
+          : panelPrompt(shot, bible, { fixDelta: input.fixDelta, hasPrevious });
       const res = await gateway.image({
         tenantId: input.tenantId,
         projectId: input.projectId,
         shotId: shot.id,
-        step: input.fixDelta ? (input.area ? "panel area edit" : "panel fix") : "storyboard panel",
+        step: input.fixDelta ? (mask ? "panel area edit" : "panel fix") : "storyboard panel",
         lane: "live",
         attempt: input.attempt,
         budget: { projectCapUsd: capUsd },
@@ -243,7 +339,13 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
             height: res.height,
             quality: "low",
             promptHash: res.usage.requestHash,
-            promptSpecJson: { prompt, refs, fixDelta: input.fixDelta, area: input.area },
+            promptSpecJson: {
+              prompt,
+              refs,
+              fixDelta: input.fixDelta,
+              area: mask ? area : null,
+              autoArea: Boolean(mask && !input.area),
+            },
             inputRefs: { refs: refs.map((r) => r.role), base: input.baseVersionId },
             attempt: input.attempt,
             status: "in_review",
@@ -288,6 +390,31 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
         const spec = bible.get(`shots/${s.code}`) as ShotFile;
         labels.push(
           `Image ${images.length}: ${judged.has(s.id) ? "Judge" : "Context"} ${s.code} ${JSON.stringify({ framing: spec.framing, camera: spec.camera, angle: spec.angle, cast: spec.cast, location: spec.location, timeOfDay: spec.timeOfDay, action: spec.action, emotion: spec.emotion, dialogue: spec.dialogue, faces: spec.faces })}`,
+        );
+      }
+      // Memory for edits: show the earlier version, the change that was asked for and what had
+      // already passed, so a fix is judged against what it touched instead of from scratch.
+      for (const { s } of order.filter(({ s }) => judged.has(s.id))) {
+        const v = versions.find((x) => x.id === s.currentPanelVersionId);
+        const change = (v?.promptSpecJson as { fixDelta?: string | null } | null)?.fixDelta;
+        if (!v?.parentVersionId || !change) continue;
+        const prev = (
+          await withTenant(db, input.tenantId, (tx) =>
+            tx
+              .select({ key: tables.panelVersion.imageKey, checks: tables.review.checksJson })
+              .from(tables.panelVersion)
+              .leftJoin(tables.review, eq(tables.review.id, tables.panelVersion.reviewId))
+              .where(eq(tables.panelVersion.id, v.parentVersionId ?? ""))
+              .limit(1),
+          )
+        )[0];
+        if (!prev?.key) continue;
+        const passed = storedChecks(prev.checks)
+          .filter(([, c]) => c.verdict === "pass")
+          .map(([k]) => k);
+        images.push({ key: prev.key, detail: "low" });
+        labels.push(
+          `Image ${images.length}: earlier version of ${s.code}, before the edit. Change asked for: "${change}". Checks that passed on it: ${passed.join(", ") || "none recorded"}.`,
         );
       }
       const cast = [...new Set(order.flatMap(({ s }) => s.castSlugs))];

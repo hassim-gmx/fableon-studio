@@ -96,3 +96,66 @@ export function panelRefSlugs(shot: ShotFile, approved: Set<string>): string[] {
     for (const [c, key] of Object.entries(shot.faces)) add(`${c}--${key}`);
   return out;
 }
+
+/**
+ * Prompt for changing an existing panel (a person's change or an automatic fix). Unlike
+ * `panelPrompt`, it does not describe the scene again: re-describing it makes the model repaint
+ * everything. It names the one change, lists what is already right, and repeats every earlier
+ * fix so a redraw never undoes one (the panel's memory across versions).
+ */
+export function panelEditPrompt(
+  shot: ShotFile,
+  bible: Map<string, unknown>,
+  opts: {
+    change: string;
+    /** Checks that passed on the version being edited, in plain words. */
+    keep: string[];
+    /** Changes made in earlier versions of this panel, oldest first. */
+    history: string[];
+    /** True when a mask limits the change to one area. */
+    masked: boolean;
+    /** Number of reference images after Image 1. */
+    refCount: number;
+  },
+): string {
+  const cast = shot.cast
+    .map((id) => bible.get(`characters/${id}`) as CharacterFile | undefined)
+    .filter((c): c is CharacterFile => Boolean(c));
+  const lines = [
+    "Edit Image 1, the current storyboard panel. Make only the change below. This is a careful touch-up, not a new drawing.",
+    `[CHANGE] ${opts.change}`,
+    opts.masked
+      ? "[AREA] Only the transparent area of the mask may change. Every pixel outside it stays exactly as in Image 1. Blend the edge so the change is invisible."
+      : "",
+    "[KEEP] Everything the change does not need stays exactly as in Image 1: the composition and camera, every character's position, pose, face, hair and clothing, every prop, the background, the lighting, the colours and the painting style. Do not move, add, remove or redraw anything else.",
+    opts.keep.length
+      ? `[ALREADY RIGHT] These were checked and are correct. Do not alter them: ${opts.keep.join("; ")}.`
+      : "",
+    opts.history.length
+      ? `[EARLIER FIXES] These were fixed in earlier versions and must stay fixed: ${opts.history.join("; ")}.`
+      : "",
+    cast.length
+      ? `[WHO] ${cast.map((c) => (c.kind === "extra" ? c.name.toLowerCase() : c.name)).join(", ")}. Keep each one exactly as drawn in Image 1.`
+      : "",
+    opts.refCount > 0
+      ? `[REFERENCES] Images 2 to ${opts.refCount + 1} are character references only, to keep faces and clothing on model. Do not copy their pose, framing or background.`
+      : "",
+    "[NEVER] No text, letters, captions, speech bubbles, signatures or watermarks. No new characters. The wolf is natural, never monstrous; nobody is harmed.",
+  ];
+  return lines.filter(Boolean).join("\n");
+}
+
+/**
+ * References for an edit: the cast and, for close-ups, their mapped faces. Fewer images than a
+ * first draw, so the model copies Image 1 instead of re-composing from the references.
+ */
+export function panelEditRefSlugs(shot: ShotFile, approved: Set<string>): string[] {
+  const out: string[] = [];
+  const add = (s: string) => {
+    if (approved.has(s) && !out.includes(s) && out.length < 4) out.push(s);
+  };
+  for (const c of shot.cast) add(c);
+  if (/close/i.test(shot.framing))
+    for (const [c, key] of Object.entries(shot.faces)) add(`${c}--${key}`);
+  return out;
+}

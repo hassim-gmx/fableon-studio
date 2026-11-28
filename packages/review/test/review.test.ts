@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  problemArea,
   type AssetReview,
   assetPasses,
   boardReview,
@@ -53,11 +54,12 @@ describe("asset pass rule", () => {
 });
 
 describe("panel pass rule", () => {
-  const ok = { verdict: "pass" as const, issue: "", fix: null };
+  const ok = { verdict: "pass" as const, issue: "", fix: null, region: null };
   const bad = (verdict: "warn" | "fail") => ({
     verdict,
     issue: "Apron is grey",
     fix: "Make the apron brown",
+    region: { x: 40, y: 50, w: 10, h: 20 },
   });
   const checks = Object.fromEntries(PANEL_CHECKS.map((c) => [c, ok])) as PanelReview["checks"];
   const panel: PanelReview = {
@@ -91,5 +93,21 @@ describe("panel pass rule", () => {
     expect(() =>
       boardReview.parse({ panels: [{ ...panel, checks: {} }], boardNote: "" }),
     ).toThrow();
+  });
+});
+
+describe("problem area for a masked fix", () => {
+  it("covers every problem region with a little padding", () => {
+    expect(
+      problemArea([
+        { x: 10, y: 10, w: 10, h: 10 },
+        { x: 30, y: 20, w: 5, h: 5 },
+      ]),
+    ).toEqual({ x: 6, y: 6, w: 33, h: 23 });
+  });
+  it("gives up when a problem could be anywhere or covers most of the frame", () => {
+    expect(problemArea([{ x: 10, y: 10, w: 10, h: 10 }, null])).toBeNull();
+    expect(problemArea([{ x: 0, y: 0, w: 90, h: 90 }])).toBeNull();
+    expect(problemArea([])).toBeNull();
   });
 });

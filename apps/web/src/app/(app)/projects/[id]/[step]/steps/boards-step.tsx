@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { ImageViewer, type ViewerItem } from "../../../../../../components/image-viewer";
 import { usd } from "../../../../../../lib/format";
 import {
+  type Area,
   type Panel,
   type PanelVersion,
   type SceneBoard,
@@ -435,14 +436,20 @@ function PanelEditor({
   const approvePanel = useApprovePanel(projectId);
   const [confirmPanel, setConfirmPanel] = useState(false);
   const [comment, setComment] = useState("");
+  // The area a picked fix is limited to (the reviewer's region); null redraws the whole panel.
+  const [fixArea, setFixArea] = useState<Area | null>(null);
+  const [hoverArea, setHoverArea] = useState<Area | null>(null);
   const input = useRef<HTMLInputElement>(null);
   // Start each panel with an empty change box.
   useEffect(() => {
     setComment("");
+    setFixArea(null);
+    setHoverArea(null);
     setConfirmPanel(false);
   }, [index]);
-  const use = (text: string) => {
+  const use = (text: string, area: Area | null) => {
     setComment(text);
+    setFixArea(area);
     input.current?.focus();
   };
   const panel = scene.panels[index];
@@ -460,6 +467,7 @@ function PanelEditor({
 
   return (
     <ImageViewer
+      highlight={hoverArea ?? fixArea}
       items={items}
       index={index}
       onIndex={onIndex}
@@ -562,6 +570,8 @@ function PanelEditor({
                   <div className="acc-list">
                     {cv.review.checks.map((c) => (
                       <details
+                        onMouseEnter={() => setHoverArea(c.region)}
+                        onMouseLeave={() => setHoverArea(null)}
                         key={`${cv.id}-${c.name}`}
                         className="acc"
                         open={c.verdict === "fail"}
@@ -596,7 +606,7 @@ function PanelEditor({
                                       className="btn ghost sm"
                                       type="button"
                                       style={{ marginTop: 6 }}
-                                      onClick={() => c.fix && use(c.fix)}
+                                      onClick={() => c.fix && use(c.fix, c.region)}
                                     >
                                       Use this change
                                     </button>
@@ -624,9 +634,14 @@ function PanelEditor({
                         sceneId: scene.sceneId,
                         shotId: panel.shotId,
                         comment: comment.trim(),
-                        area: null,
+                        area: fixArea,
                       },
-                      { onSuccess: () => setComment("") },
+                      {
+                        onSuccess: () => {
+                          setComment("");
+                          setFixArea(null);
+                        },
+                      },
                     );
                   }}
                 >
@@ -645,7 +660,7 @@ function PanelEditor({
                             className={`chip suggest ${comment === sg ? "on" : ""}`}
                             disabled={busy}
                             title={sg}
-                            onClick={() => use(sg)}
+                            onClick={() => use(sg, i === 0 ? (cv.review?.fixArea ?? null) : null)}
                           >
                             {i === 0 ? <Sparkles size={12} aria-hidden /> : null}
                             {i === 0 ? <b>Fix all:</b> : null} {sg}
@@ -661,8 +676,25 @@ function PanelEditor({
                     value={comment}
                     maxLength={400}
                     disabled={busy}
-                    onChange={(e) => setComment(e.target.value)}
+                    onChange={(e) => {
+                      setComment(e.target.value);
+                      if (!e.target.value.trim()) setFixArea(null);
+                    }}
                   />
+                  {fixArea ? (
+                    <div className="area-hint">
+                      <span>
+                        Only the marked area will change. The rest of the panel stays as it is.
+                      </span>
+                      <button
+                        className="btn ghost sm"
+                        type="button"
+                        onClick={() => setFixArea(null)}
+                      >
+                        Change the whole panel instead
+                      </button>
+                    </div>
+                  ) : null}
                   <button
                     className="btn primary sm"
                     type="submit"

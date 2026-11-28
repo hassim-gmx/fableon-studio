@@ -50,6 +50,7 @@ export function ImageViewer({
   onAskArea,
   askLabel = "Ask AI to change",
   askPending = false,
+  highlight = null,
 }: {
   items: ViewerItem[];
   index: number;
@@ -60,6 +61,8 @@ export function ImageViewer({
   onAskArea?: (area: ViewerArea, comment: string) => void;
   askLabel?: string;
   askPending?: boolean;
+  /** An area to show on the image (a reviewer's problem region, or the area a fix will touch). */
+  highlight?: ViewerArea | null;
 }) {
   const item = items[index];
   const canvas = useRef<HTMLDivElement>(null);
@@ -275,6 +278,18 @@ export function ImageViewer({
                   style={{ width: "100%" }}
                 />
                 {item.busy ? <div className="shimmer" aria-hidden /> : null}
+                {!shown && highlight ? (
+                  <div
+                    className="sel hl"
+                    aria-hidden
+                    style={{
+                      left: `${highlight.x}%`,
+                      top: `${highlight.y}%`,
+                      width: `${highlight.w}%`,
+                      height: `${highlight.h}%`,
+                    }}
+                  />
+                ) : null}
                 {shown ? (
                   <div
                     className="sel"
