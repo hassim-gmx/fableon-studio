@@ -19,8 +19,11 @@ Budget: $50 (hard stop at $45).
 | 28 Nov | Phase 3: live check of the library up to the style frame (3 drafts + 3 reviews, local) | 6 | 2,157 | 2,222 | 3 | 0.0609 |
 | 28 Nov | Your library run in the browser (Railway): 24 drafts, 8 fixes, 32 reviews, 1 lock, 1 caption | 66 | n/a | n/a | 33 | 1.3005 |
 | 28 Nov | Your library run, continued (Railway): drafts, fixes, final versions, reviews, captions | 77 | n/a | n/a | 43 | 2.2486 |
-| | **Total** | **169** | | | **85** | **4.0544** |
+| 28 Nov | Your storyboard run, scene 1 (Railway): 7 panels, 5 automatic fixes, 3 board reviews | 15 | 105,848 | 8,927 | 12 | 0.8676 |
+| | **Total** | **184** | | | **97** | **4.9220** |
 
-Remaining: about $45.95 of $50.
+Remaining: about $45.08 of $50.
+
+Note: panels cost about $0.064 each (up to 7 reference images per call), above the $0.045 estimate.
 
 Every call is also in `usage-log_example.xlsx` (brief columns), regenerated with `pnpm usage:xlsx`.

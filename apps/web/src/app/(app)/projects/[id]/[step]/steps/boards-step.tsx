@@ -19,7 +19,7 @@ import {
 } from "../../../../../../lib/queries";
 
 /** One redraw of a panel: a low-quality image edit plus a re-review of that panel. */
-const CHANGE_ESTIMATE = "about $0.06";
+const CHANGE_ESTIMATE = "about $0.08";
 
 const STATUS: Record<string, { label: string; tone: string }> = {
   queued: { label: "Waiting", tone: "" },
@@ -58,7 +58,7 @@ const current = (p: Panel): PanelVersion | undefined =>
 function panelChip(p: Panel): { label: string; tone: string } | null {
   const v = current(p);
   if (!v?.review) return null;
-  if (v.review.verdict === "fail") return { label: "Fail", tone: "warn" };
+  if (v.review.verdict === "fail") return { label: "Fail", tone: "fail" };
   if (v.review.verdict === "warn") return { label: "Warn", tone: "warn" };
   if (v.origin === "fix") return { label: "Auto-fixed", tone: "info" };
   return { label: "Pass", tone: "pass" };
@@ -493,7 +493,9 @@ function PanelEditor({
                       >
                         <summary>
                           <span className="grow">{CHECK_LABEL[c.name] ?? c.name}</span>
-                          <span className={`chip ${c.verdict === "pass" ? "pass" : "warn"}`}>
+                          <span
+                            className={`chip ${c.verdict === "pass" ? "pass" : c.verdict === "fail" ? "fail" : "warn"}`}
+                          >
                             {c.verdict === "pass" ? "Pass" : c.verdict === "warn" ? "Warn" : "Fail"}
                           </span>
                           <ChevronDown size={14} className="acc-arrow" aria-hidden />
@@ -506,7 +508,9 @@ function PanelEditor({
                               <div>
                                 <span className="acc-k">What is wrong</span>
                                 {c.issue ||
-                                  "The reviewer flagged this check without detail. Describe the change in your own words below."}
+                                  (cv.review?.note
+                                    ? "This review did not itemise the check. The summary above describes the problem, and the suggested redraw below fixes it."
+                                    : "This review did not itemise the check. Describe the change in your own words below.")}
                               </div>
                               {c.fix ? (
                                 <div>

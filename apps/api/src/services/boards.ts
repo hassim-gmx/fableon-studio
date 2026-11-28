@@ -14,6 +14,7 @@ const IMAGE_MODEL = process.env.OPENAI_IMAGE_MODEL ?? "gpt-image-2.6-sunburst";
 /** One board review covers a whole scene (one vision call with every panel). */
 const BOARD_REVIEW_ESTIMATE_USD = 0.03;
 const VERSIONS_SHOWN = 6;
+const PANEL_REF_FACTOR = 1.45;
 const URL_TTL_SECONDS = 600;
 
 export interface PanelVersionView {
@@ -242,7 +243,9 @@ export async function getBoards(
 
   const panelCount = data.shots.length;
   const usd =
-    (panelCount * pricing.imageEstimateMicros(IMAGE_MODEL, "low")) / 1_000_000 +
+    // Panels send up to 7 reference images, so input tokens add about 40% to a plain low image
+    // (measured: $0.064 per panel against $0.045 per library draft).
+    (panelCount * pricing.imageEstimateMicros(IMAGE_MODEL, "low") * PANEL_REF_FACTOR) / 1_000_000 +
     data.scenes.length * BOARD_REVIEW_ESTIMATE_USD;
   const started =
     data.scenes.some((s) => s.boardStatus !== "queued") ||
