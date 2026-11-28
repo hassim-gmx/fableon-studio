@@ -558,3 +558,155 @@ export const useApprovePanel = (id: string) =>
           : s,
       ),
   );
+
+// --- Comments and notifications -----------------------------------------------------------------
+
+export type TargetType = "asset" | "panel" | "board" | "keyframe" | "shot" | "animatic";
+export interface CommentItem {
+  id: string;
+  author: { id: string; name: string };
+  body: string;
+  mentions: string[];
+  createdAt: string;
+}
+export interface Thread {
+  id: string;
+  targetType: TargetType;
+  targetId: string;
+  targetVersionId: string | null;
+  targetLabel: string;
+  kind: "comment" | "change";
+  status: "open" | "resolved";
+  area: Area | null;
+  atSeconds: number | null;
+  createdBy: { id: string; name: string };
+  createdAt: string;
+  resolvedAt: string | null;
+  link: string;
+  comments: CommentItem[];
+}
+export interface ThreadFilter {
+  targetType?: TargetType;
+  targetId?: string;
+  status?: "open" | "resolved" | "all";
+  mine?: boolean;
+  mentions?: boolean;
+}
+
+export const threadsKey = (id: string, f: ThreadFilter = {}) => ["threads", id, f] as const;
+
+export function useThreads(projectId: string, f: ThreadFilter = {}, enabled = true) {
+  const api = useApi();
+  const params = new URLSearchParams(
+    Object.entries(f)
+      .filter(([, v]) => v !== undefined && v !== false)
+      .map(([k, v]) => [k, String(v)]),
+  );
+  return useQuery({
+    queryKey: threadsKey(projectId, f),
+    queryFn: () =>
+      api<{ items: Thread[] }>(`/v1/projects/${projectId}/threads?${params.toString()}`),
+    enabled,
+    staleTime: 15_000,
+  });
+}
+
+function useCommentMutation<V, R>(
+  projectId: string,
+  fn: (api: ReturnType<typeof useApi>, v: V) => Promise<R>,
+) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: V) => fn(api, v),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["threads", projectId] });
+      void qc.invalidateQueries({ queryKey: qk.project(projectId) });
+    },
+  });
+}
+
+export const useCreateThread = (projectId: string) =>
+  useCommentMutation<
+    {
+      targetType: TargetType;
+      targetId: string;
+      targetVersionId?: string | null;
+      area?: Area | null;
+      kind?: "comment" | "change";
+      body: string;
+      mentions: string[];
+    },
+    { threadId: string }
+  >(projectId, (api, v) => api(`/v1/projects/${projectId}/threads`, { method: "POST", body: v }));
+
+export const useReply = (projectId: string) =>
+  useCommentMutation<{ threadId: string; body: string; mentions: string[] }, { commentId: string }>(
+    projectId,
+    (api, v) =>
+      api(`/v1/projects/${projectId}/threads/${v.threadId}/comments`, {
+        method: "POST",
+        body: { body: v.body, mentions: v.mentions },
+      }),
+  );
+
+export const useThreadStatus = (projectId: string) =>
+  useCommentMutation<{ threadId: string; status: "open" | "resolved" }, unknown>(
+    projectId,
+    (api, v) =>
+      api(`/v1/projects/${projectId}/threads/${v.threadId}`, {
+        method: "PATCH",
+        body: { status: v.status },
+      }),
+  );
+
+export interface NotificationItem {
+  id: string;
+  event: string;
+  title: string;
+  body: string;
+  link: string;
+  projectName: string;
+  actorName: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export function useNotifications() {
+  const api = useApi();
+  return useQuery({
+    queryKey: ["notifications"],
+    queryFn: () => api<{ items: NotificationItem[]; unread: number }>("/v1/notifications?limit=30"),
+    // Live events refresh this at once on a project page; elsewhere a gentle poll keeps it fresh.
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useMarkRead() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[] | "all") =>
+      api("/v1/notifications/read", { method: "POST", body: { ids } }),
+    onMutate: async (ids) => {
+      await qc.cancelQueries({ queryKey: ["notifications"] });
+      const prev = qc.getQueryData<{ items: NotificationItem[]; unread: number }>([
+        "notifications",
+      ]);
+      if (prev) {
+        const hit = (n: NotificationItem) => ids === "all" || ids.includes(n.id);
+        qc.setQueryData(["notifications"], {
+          items: prev.items.map((n) => (hit(n) ? { ...n, read: true } : n)),
+          unread:
+            ids === "all"
+              ? 0
+              : Math.max(0, prev.unread - prev.items.filter((n) => !n.read && hit(n)).length),
+        });
+      }
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(["notifications"], ctx.prev),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["notifications"] }),
+  });
+}

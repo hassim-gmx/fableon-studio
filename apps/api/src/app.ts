@@ -46,6 +46,14 @@ import {
   revertPanel,
   startBoards,
 } from "./services/boards";
+import {
+  createThread,
+  listNotifications,
+  listThreads,
+  markNotificationsRead,
+  replyToThread,
+  setThreadStatus,
+} from "./services/comments";
 import { approvePlan, editBibleFile, getPlan, startIntake } from "./services/plan";
 import { confirmPlannerUpload, issuePlannerUpload } from "./services/uploads";
 import { SseHub } from "./sse";
@@ -70,6 +78,8 @@ export interface AppDeps {
   reportError?: (err: unknown) => void;
   /** Trust X-Forwarded-* from the load balancer in front of the API. */
   trustProxy?: boolean;
+  /** Absolute base URL of the web app, for links in notification emails. */
+  webAppUrl?: string;
 }
 
 declare module "fastify" {
@@ -720,6 +730,102 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       return { status: 202, body: { status: "approved", overridden: r.overridden } };
     });
     return reply.status(result.status).send(result.body);
+  });
+
+  // --- Comments, mentions and notifications (Phase 5) ---------------------------------------------
+  const commentDeps = {
+    db: deps.db,
+    redis: deps.redis,
+    temporal: deps.temporal,
+    queuePrefix: deps.queuePrefix,
+    webAppUrl: deps.webAppUrl ?? "http://localhost:3000",
+    log: (err: unknown) => app.log.error({ err }, "Notification delivery could not be started"),
+  };
+  const targetType = z.enum(["asset", "panel", "board", "keyframe", "shot", "animatic"]);
+  const threadParams = z.object({ projectId: z.uuid(), threadId: z.uuid() });
+  const body = z.string().trim().min(1, "Write a comment first").max(4000);
+  const mentions = z.array(z.uuid()).max(20).default([]);
+
+  app.get("/v1/projects/:projectId/threads", async (req) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    const q = z
+      .object({
+        targetType: targetType.optional(),
+        targetId: z.string().max(80).optional(),
+        status: z.enum(["open", "resolved", "all"]).default("all"),
+        mine: z.stringbool().optional(),
+        mentions: z.stringbool().optional(),
+        limit: z.coerce.number().int().min(1).max(200).default(100),
+      })
+      .parse(req.query);
+    return listThreads(deps.db, principal, projectId, q);
+  });
+
+  app.post("/v1/projects/:projectId/threads", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    const input = z
+      .object({
+        targetType,
+        targetId: z.string().min(1).max(80),
+        targetVersionId: z.uuid().nullable().default(null),
+        area: z
+          .object({
+            x: z.number().min(0).max(100),
+            y: z.number().min(0).max(100),
+            w: z.number().min(0).max(100),
+            h: z.number().min(0).max(100),
+          })
+          .nullable()
+          .default(null),
+        atSeconds: z.number().min(0).max(36_000).nullable().default(null),
+        kind: z.enum(["comment", "change"]).default("comment"),
+        body,
+        mentions,
+      })
+      .parse(req.body);
+    const result = await idempotent(req, principal, "thread.create", async () => ({
+      status: 201,
+      body: await createThread(commentDeps, principal, projectId, input),
+    }));
+    return reply.status(result.status).send(result.body);
+  });
+
+  app.post("/v1/projects/:projectId/threads/:threadId/comments", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId, threadId } = threadParams.parse(req.params);
+    const input = z.object({ body, mentions }).parse(req.body);
+    const result = await idempotent(req, principal, "comment.create", async () => ({
+      status: 201,
+      body: await replyToThread(commentDeps, principal, projectId, threadId, input),
+    }));
+    return reply.status(result.status).send(result.body);
+  });
+
+  app.patch("/v1/projects/:projectId/threads/:threadId", async (req) => {
+    const principal = await authenticate(req);
+    const { projectId, threadId } = threadParams.parse(req.params);
+    const { status } = z.object({ status: z.enum(["open", "resolved"]) }).parse(req.body);
+    await setThreadStatus(commentDeps, principal, projectId, threadId, status);
+    return { status };
+  });
+
+  app.get("/v1/notifications", async (req) => {
+    const principal = await authenticate(req);
+    const { limit } = z
+      .object({ limit: z.coerce.number().int().min(1).max(100).default(30) })
+      .parse(req.query);
+    return listNotifications(deps.db, principal, limit);
+  });
+
+  app.post("/v1/notifications/read", async (req) => {
+    const principal = await authenticate(req);
+    const { ids } = z
+      .object({ ids: z.union([z.literal("all"), z.array(z.uuid()).max(200)]) })
+      .parse(req.body);
+    await markNotificationsRead(deps.db, principal, ids);
+    return { ok: true };
   });
 
   registerClerkWebhooks(app, {

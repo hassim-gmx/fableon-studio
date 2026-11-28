@@ -63,6 +63,9 @@ export function useProjectEvents(projectId: string): { online: string[] } {
                 void qc.invalidateQueries({ queryKey: ["plan", projectId] });
                 void qc.invalidateQueries({ queryKey: ["library", projectId] });
                 void qc.invalidateQueries({ queryKey: ["boards", projectId] });
+                void qc.invalidateQueries({ queryKey: ["threads", projectId] });
+                if (event === "notification.created" || event === "comment.created")
+                  void qc.invalidateQueries({ queryKey: ["notifications"] });
                 void qc.invalidateQueries({ queryKey: ["projects"] });
               }
             }

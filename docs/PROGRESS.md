@@ -8,6 +8,7 @@
 | 2026-11-27 | Phase 2 intake and Production Bible | Done | PDF text, model extraction, header check, extras, Bible (31 files, versioned), intake workflow with approve signal, Import and Plan screens. Sample: 3/17/13/73 s, villagers, 14 expressions, 19 keyframes. Intake cost $0.08. On feature/phase-2-intake. |
 | 2026-11-28 | Phase 3 library | Done | Library and per-asset workflows (style first, then characters, extras, locations, props; faces after their character, environments after their location), AI review per attribute, auto-fix (2 attempts), approve / request a change / use my own image, lock at final quality, caption write-back to the Bible. Sample: 34 references, estimate $3.39. On feature/phase-3-library. |
 | 2026-11-28 | Phase 4 storyboards | Built, ready to try | Pilot scene first, then the rest in parallel (ADR-0006). Slot prompts with library refs, one AI review call per board, auto-fix capped at 2, change a whole panel or one dragged area, free revert, boards and captions composed in code (`@storyforge/compose`). Full-screen viewer for panels and library images. Image estimates updated from the ledger (low $0.045). Sample: 17 panels, about $0.85. 178 tests pass. Migration 0003 applied on Railway. On feature/phase-4-storyboards. |
+| 2026-11-28 | Phase 5 collaboration (hackathon minimum) | Built, ready to try | Threads on panels and library assets (area, pin or whole image; comment or change request), replies, resolve and reopen, @mention autocomplete of org members, comments drawer (open, mentions me, started by me, resolved), comment badges on panels. Notifications written with the comment (outbox), shown in the bell with deep links that open the editor on the exact thread and area, emailed through Resend by `notifyWorkflow` (idempotent per notification, retried). On feature/phase-5-collaboration. |
 
 ## Phase 0 acceptance
 
@@ -38,3 +39,5 @@
 - Langfuse and OpenTelemetry tracing are not wired yet (trace IDs and Sentry are). Fix: Phase 9.
 - Overnight lane for single gateway calls is refused until Phase 6; batch file building and result splitting are done and tested.
 - One board review call covers every panel in a scene. Fine up to about 12 panels. Production fix: split larger scenes into overlapping review windows.
+- Notification outbox: rows are written with the comment, but if the notify workflow cannot be started (Temporal down) they wait unsent. Production fix: a scheduled sweeper workflow that delivers rows with `sent_at` null older than a minute.
+- Slack posts to one workspace webhook (`SLACK_WEBHOOK_URL`), off by default per person. Production fix: per-member Slack via a Slack app and user mapping. Web push and the preferences screen follow in V1 (tables exist).

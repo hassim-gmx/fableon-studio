@@ -169,6 +169,11 @@ export interface StoryboardActivities {
 }
 
 /** Error types an activity throws that must never be retried by Temporal. */
+/** Notification delivery (email, Slack). Runs on the notify queue. */
+export interface NotifyActivities {
+  deliverNotifications(input: { tenantId: string; ids: string[] }): Promise<{ sent: number }>;
+}
+
 export const NON_RETRYABLE = [
   "BudgetExceededError",
   "NeedsHumanError",

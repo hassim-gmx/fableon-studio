@@ -3,8 +3,11 @@
 import type { ProjectStep } from "@storyforge/shared";
 import { ChevronLeft, MessageCircle } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { AvatarStack } from "../../../../../components/avatar";
 import { NotificationBell } from "../../../../../components/bell";
+import { CommentsDrawer } from "../../../../../components/comments";
 import { ThemeButton } from "../../../../../components/theme-button";
 import { useProjectEvents } from "../../../../../lib/events";
 import { usd } from "../../../../../lib/format";
@@ -18,6 +21,8 @@ import { PlanStep } from "./steps/plan-step";
 export function ProjectShell({ id, step }: { id: string; step: ProjectStep }) {
   const project = useProject(id);
   const { online } = useProjectEvents(id);
+  const router = useRouter();
+  const [drawer, setDrawer] = useState(false);
 
   if (project.isError) {
     return (
@@ -119,13 +124,29 @@ export function ProjectShell({ id, step }: { id: string; step: ProjectStep }) {
               <AvatarStack people={onlinePeople} />
             </span>
           ) : null}
-          <button className="btn sm" type="button" aria-label={`${p.openComments} open comments`}>
+          <button
+            className="btn sm"
+            type="button"
+            aria-label={`${p.openComments} open comments`}
+            aria-expanded={drawer}
+            onClick={() => setDrawer(true)}
+          >
             <MessageCircle size={16} aria-hidden />
             {p.openComments} open
           </button>
           <NotificationBell />
           <ThemeButton />
         </header>
+        {drawer ? (
+          <CommentsDrawer
+            projectId={p.id}
+            onClose={() => setDrawer(false)}
+            onOpen={(link) => {
+              setDrawer(false);
+              router.push(link);
+            }}
+          />
+        ) : null}
         <section className="view">
           {step === "import" ? (
             <ImportStep p={p} />

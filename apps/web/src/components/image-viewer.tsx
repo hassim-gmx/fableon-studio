@@ -10,6 +10,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { emptyDraft, MentionInput } from "./comments";
 
 export interface ViewerArea {
   x: number;
@@ -36,6 +37,16 @@ export interface ViewerTab {
 
 const ZOOMS = [1, 1.5, 2, 3, 4];
 
+/** A comment thread anchored on the image: an area, or a pin when w and h are 0. */
+export interface ViewerMarker {
+  id: string;
+  n: number;
+  area: ViewerArea;
+  resolved: boolean;
+}
+
+export type CommentDraft = ReturnType<typeof emptyDraft>;
+
 /**
  * Full-screen image viewer and editor (mockup "editor"): zoom, previous and next, side tabs, and,
  * when `onAskArea` is given, drag a box over the image and ask AI to change only that area.
@@ -51,6 +62,13 @@ export function ImageViewer({
   askLabel = "Ask AI to change",
   askPending = false,
   highlight = null,
+  onCommentArea,
+  commentPending = false,
+  markers = [],
+  activeMarker = null,
+  onMarker,
+  tab: tabProp,
+  onTab,
 }: {
   items: ViewerItem[];
   index: number;
@@ -63,6 +81,15 @@ export function ImageViewer({
   askPending?: boolean;
   /** An area to show on the image (a reviewer's problem region, or the area a fix will touch). */
   highlight?: ViewerArea | null;
+  /** When given, an area or a pin can carry a comment for the team instead of an AI change. */
+  onCommentArea?: (area: ViewerArea, draft: CommentDraft) => void;
+  commentPending?: boolean;
+  markers?: ViewerMarker[];
+  activeMarker?: string | null;
+  onMarker?: (id: string) => void;
+  /** Controlled side tab (for example to jump to Comments from a marker or a link). */
+  tab?: string;
+  onTab?: (key: string) => void;
 }) {
   const item = items[index];
   const canvas = useRef<HTMLDivElement>(null);
@@ -73,7 +100,11 @@ export function ImageViewer({
   const [drag, setDrag] = useState<{ x0: number; y0: number; area: ViewerArea } | null>(null);
   const [area, setArea] = useState<ViewerArea | null>(null);
   const [comment, setComment] = useState("");
-  const [tab, setTab] = useState(tabs[0]?.key ?? "");
+  const [draft, setDraft] = useState(emptyDraft);
+  const [mode, setMode] = useState<"ai" | "comment">(onAskArea ? "ai" : "comment");
+  const [tabState, setTabState] = useState(tabs[0]?.key ?? "");
+  const tab = tabProp ?? tabState;
+  const setTab = onTab ?? setTabState;
   const dialog = useRef<HTMLDivElement>(null);
 
   const go = useCallback(
@@ -88,8 +119,13 @@ export function ImageViewer({
   useEffect(() => {
     setArea(null);
     setComment("");
+    setDraft(emptyDraft());
     setZoom(0);
   }, [item?.key]);
+  // Without an AI change available (locked or busy), the area tool only comments.
+  useEffect(() => {
+    if (!onAskArea) setMode("comment");
+  }, [onAskArea]);
 
   // Focus and scroll lock once per opening, so a re-render never steals focus from an input.
   useEffect(() => {
@@ -151,7 +187,8 @@ export function ImageViewer({
       y: Math.max(0, Math.min(100, ((e.clientY - r.top) / r.height) * 100)),
     };
   };
-  const selecting = tool === "area" && !!onAskArea && !!item?.url && !item.busy;
+  const canArea = !!onAskArea || !!onCommentArea;
+  const selecting = tool === "area" && canArea && !!item?.url;
 
   if (!item) return null;
   const shown = drag?.area ?? area;
@@ -199,13 +236,17 @@ export function ImageViewer({
         </div>
         <div className={`ed-body ${tabs.length === 0 ? "solo" : ""}`}>
           <div className="ed-tools" role="toolbar" aria-label="Canvas tools">
-            {onAskArea ? (
+            {canArea ? (
               <button
                 className="tool"
                 type="button"
                 aria-pressed={tool === "area"}
-                title="Select an area to change"
-                aria-label="Select an area to change"
+                title={
+                  onAskArea
+                    ? "Select an area to change or comment on"
+                    : "Select an area or drop a pin to comment"
+                }
+                aria-label="Select an area"
                 onClick={() => setTool((t) => (t === "area" ? "view" : "area"))}
               >
                 <SquareDashed size={18} aria-hidden />
@@ -266,6 +307,11 @@ export function ImageViewer({
                 onPointerUp={() => {
                   if (!drag) return;
                   if (drag.area.w >= 3 && drag.area.h >= 3) setArea(drag.area);
+                  else if (onCommentArea) {
+                    // A click without a drag drops a comment pin.
+                    setArea({ x: drag.x0, y: drag.y0, w: 0, h: 0 });
+                    setMode("comment");
+                  }
                   setDrag(null);
                 }}
               >
@@ -290,7 +336,29 @@ export function ImageViewer({
                     }}
                   />
                 ) : null}
-                {shown ? (
+                {markers.map((m) => (
+                  <div
+                    key={m.id}
+                    className={`marker ${m.area.w === 0 ? "pin" : ""} ${m.resolved ? "res" : ""} ${m.id === activeMarker ? "hot" : ""}`}
+                    style={{
+                      left: `${m.area.x}%`,
+                      top: `${m.area.y}%`,
+                      width: `${m.area.w}%`,
+                      height: `${m.area.h}%`,
+                    }}
+                  >
+                    <button
+                      type="button"
+                      className="n"
+                      aria-label={`Open comment ${m.n}`}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={() => onMarker?.(m.id)}
+                    >
+                      {m.n}
+                    </button>
+                  </div>
+                ))}
+                {shown && shown.w > 0 ? (
                   <div
                     className="sel"
                     style={{
@@ -301,7 +369,7 @@ export function ImageViewer({
                     }}
                   />
                 ) : null}
-                {area && onAskArea ? (
+                {area && canArea ? (
                   <form
                     className="popover"
                     style={{
@@ -312,32 +380,83 @@ export function ImageViewer({
                     onPointerDown={(e) => e.stopPropagation()}
                     onSubmit={(e) => {
                       e.preventDefault();
-                      onAskArea(area, comment.trim());
+                      if (mode === "ai" && onAskArea) {
+                        onAskArea(area, comment.trim());
+                        setComment("");
+                      } else if (onCommentArea) {
+                        onCommentArea(area, draft);
+                        setDraft(emptyDraft());
+                      }
                       setArea(null);
-                      setComment("");
                       setTool("view");
                     }}
                   >
-                    <b className="small">Change only this area</b>
-                    <input
-                      className="text"
-                      autoFocus
-                      placeholder="e.g. make the lantern glow brighter"
-                      value={comment}
-                      maxLength={400}
-                      onChange={(e) => setComment(e.target.value)}
-                    />
+                    {onAskArea && onCommentArea && area.w > 0 ? (
+                      <div className="seg" role="radiogroup" aria-label="What to do">
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={mode === "ai"}
+                          onClick={() => setMode("ai")}
+                        >
+                          Ask AI to change
+                        </button>
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={mode === "comment"}
+                          onClick={() => setMode("comment")}
+                        >
+                          Comment
+                        </button>
+                      </div>
+                    ) : (
+                      <b className="small">
+                        {mode === "ai"
+                          ? "Change only this area"
+                          : area.w > 0
+                            ? "Comment on this area"
+                            : "Comment on this spot"}
+                      </b>
+                    )}
+                    {mode === "ai" && onAskArea && area.w > 0 ? (
+                      <input
+                        className="text"
+                        autoFocus
+                        placeholder="e.g. make the lantern glow brighter"
+                        value={comment}
+                        maxLength={400}
+                        onChange={(e) => setComment(e.target.value)}
+                      />
+                    ) : (
+                      <MentionInput
+                        value={draft}
+                        onChange={setDraft}
+                        autoFocus
+                        placeholder="Comment for the team. Type @ to mention someone."
+                      />
+                    )}
                     <div className="row" style={{ justifyContent: "flex-end" }}>
                       <button className="btn sm" type="button" onClick={() => setArea(null)}>
                         Cancel
                       </button>
-                      <button
-                        className="btn primary sm"
-                        type="submit"
-                        disabled={comment.trim().length < 3 || askPending}
-                      >
-                        {askLabel}
-                      </button>
+                      {mode === "ai" && onAskArea && area.w > 0 ? (
+                        <button
+                          className="btn primary sm"
+                          type="submit"
+                          disabled={comment.trim().length < 3 || askPending || !!item.busy}
+                        >
+                          {askLabel}
+                        </button>
+                      ) : (
+                        <button
+                          className="btn primary sm"
+                          type="submit"
+                          disabled={!draft.text.trim() || commentPending}
+                        >
+                          Comment
+                        </button>
+                      )}
                     </div>
                   </form>
                 ) : null}
@@ -363,7 +482,9 @@ export function ImageViewer({
                   color: "var(--ink-2)",
                 }}
               >
-                Drag over the part you want changed.
+                {onCommentArea
+                  ? "Drag over an area, or click to drop a pin."
+                  : "Drag over the part you want changed."}
               </div>
             ) : null}
           </div>

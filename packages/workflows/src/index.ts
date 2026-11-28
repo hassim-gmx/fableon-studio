@@ -16,3 +16,6 @@ export const assetWorkflowIdFor = (assetId: string): string => `asset-${assetId}
 export type { PanelAction, StoryboardsWorkflowInput } from "./workflows/storyboard";
 export const storyboardsWorkflowId = (projectId: string): string => `storyboards-${projectId}`;
 export const boardWorkflowIdFor = (sceneId: string): string => `board-${sceneId}`;
+export type { NotifyWorkflowInput } from "./workflows/notify";
+/** One delivery workflow per comment; duplicates are refused, so a retried request sends once. */
+export const notifyWorkflowId = (commentId: string): string => `notify-${commentId}`;

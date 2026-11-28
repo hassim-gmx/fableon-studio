@@ -1,12 +1,15 @@
 "use client";
 
 import type { ProjectDetailDto } from "@storyforge/shared";
-import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { CommentsPane, useTargetComments } from "../../../../../../components/comments";
 import { ImageViewer } from "../../../../../../components/image-viewer";
 import { usd } from "../../../../../../lib/format";
 import {
   type LibraryAsset,
   useApproveCategory,
+  useCreateThread,
   useDecideAsset,
   useLibrary,
   useStartLibrary,
@@ -47,7 +50,28 @@ export function LibraryStep({ p }: { p: ProjectDetailDto }) {
   const approveAll = useApproveCategory(p.id);
   const [tab, setTab] = useState<(typeof CATEGORIES)[number]["key"]>("all");
   const [viewing, setViewing] = useState<string | null>(null);
+  const [viewTab, setViewTab] = useState("review");
+  const [activeThread, setActiveThread] = useState<string | null>(null);
+  const comments = useTargetComments(p.id, "asset", viewing);
+  const createThread = useCreateThread(p.id);
   const v = lib.data;
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  // Deep link from a notification or the comments drawer: ?asset=<id>&thread=<id>.
+  const linkAsset = params.get("asset");
+  const linkThread = params.get("thread");
+  useEffect(() => {
+    if (!v || !linkAsset) return;
+    if (!v.assets.some((a) => a.id === linkAsset)) return;
+    setTab("all");
+    setViewing(linkAsset);
+    if (linkThread) {
+      setViewTab("comments");
+      setActiveThread(linkThread);
+    }
+    router.replace(pathname, { scroll: false });
+  }, [v, linkAsset, linkThread, router, pathname]);
 
   if (!v)
     return <div className="empty">{lib.isError ? lib.error.message : "Loading the library…"}</div>;
@@ -254,7 +278,45 @@ export function LibraryStep({ p }: { p: ProjectDetailDto }) {
           }))}
           index={viewIndex}
           onIndex={(i) => setViewing(viewable[i]?.a.id ?? null)}
-          onClose={() => setViewing(null)}
+          onClose={() => {
+            setViewing(null);
+            setActiveThread(null);
+            setViewTab("review");
+          }}
+          tab={viewTab}
+          onTab={setViewTab}
+          markers={viewTab === "comments" ? comments.markers : []}
+          activeMarker={activeThread}
+          onMarker={(id) => {
+            setViewTab("comments");
+            setActiveThread(id);
+          }}
+          highlight={
+            viewTab === "comments"
+              ? (comments.threads.find(({ t }) => t.id === activeThread)?.t.area ?? null)
+              : null
+          }
+          commentPending={createThread.isPending}
+          onCommentArea={(area, draft) => {
+            const target = viewable[viewIndex];
+            if (!target) return;
+            createThread.mutate(
+              {
+                targetType: "asset",
+                targetId: target.a.id,
+                targetVersionId: target.ver?.id ?? null,
+                area,
+                body: draft.text.trim(),
+                mentions: draft.mentions.map((m) => m.id),
+              },
+              {
+                onSuccess: (r) => {
+                  setViewTab("comments");
+                  setActiveThread(r.threadId);
+                },
+              },
+            );
+          }}
           tabs={[
             {
               key: "review",
@@ -291,6 +353,29 @@ export function LibraryStep({ p }: { p: ProjectDetailDto }) {
                 ) : (
                   <p className="small muted">Not reviewed yet.</p>
                 );
+              },
+            },
+            {
+              key: "comments",
+              label: (
+                <>
+                  Comments{" "}
+                  {comments.open > 0 ? <span className="chip">{comments.open}</span> : null}
+                </>
+              ),
+              render: () => {
+                const target = viewable[viewIndex];
+                return target ? (
+                  <CommentsPane
+                    projectId={p.id}
+                    targetType="asset"
+                    targetId={target.a.id}
+                    targetVersionId={target.ver?.id ?? null}
+                    threads={comments.threads}
+                    active={activeThread}
+                    onSelect={setActiveThread}
+                  />
+                ) : null;
               },
             },
           ]}

@@ -4,7 +4,9 @@ import type { ProjectDetailDto } from "@storyforge/shared";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ChevronDown, Download, Sparkles } from "lucide-react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { CommentsPane, useTargetComments } from "../../../../../../components/comments";
 import { ImageViewer, type ViewerItem } from "../../../../../../components/image-viewer";
 import { usd } from "../../../../../../lib/format";
 import {
@@ -16,6 +18,8 @@ import {
   useApprovePanel,
   useBoards,
   useChangePanel,
+  useCreateThread,
+  useThreads,
   useRevertPanel,
   useStartBoards,
 } from "../../../../../../lib/queries";
@@ -92,7 +96,33 @@ export function BoardsStep({ p }: { p: ProjectDetailDto }) {
   const [sceneId, setSceneId] = useState<string | null>(null);
   const [open, setOpen] = useState<number | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [focusThread, setFocusThread] = useState<string | null>(null);
   const v = q.data;
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  // Open threads per panel, for the comment badges on the board.
+  const openThreads = useThreads(p.id, { targetType: "panel", status: "open" });
+
+  // Deep link from a notification or the comments drawer: ?shot=<id>&thread=<id> opens the
+  // editor on that panel with the thread selected; ?scene=<id> opens that board.
+  const linkShot = params.get("shot");
+  const linkScene = params.get("scene");
+  const linkThread = params.get("thread");
+  useEffect(() => {
+    if (!v || (!linkShot && !linkScene)) return;
+    const sc = linkShot
+      ? v.scenes.find((s) => s.panels.some((x) => x.shotId === linkShot))
+      : v.scenes.find((s) => s.sceneId === linkScene);
+    if (!sc) return;
+    setSceneId(sc.sceneId);
+    if (linkShot) {
+      setOpen(sc.panels.findIndex((x) => x.shotId === linkShot));
+      setFocusThread(linkThread);
+    }
+    // Clear the query so closing the editor does not reopen it.
+    router.replace(pathname, { scroll: false });
+  }, [v, linkShot, linkScene, linkThread, router, pathname]);
 
   // Default to the first scene that needs the creator, else the first one.
   useEffect(() => {
@@ -305,6 +335,9 @@ export function BoardsStep({ p }: { p: ProjectDetailDto }) {
           {scene.panels.map((x, i) => {
             const cv = current(x);
             const chip = panelChip(x);
+            const comments = (openThreads.data?.items ?? []).filter(
+              (t) => t.targetId === x.shotId,
+            ).length;
             return (
               <button
                 key={x.shotId}
@@ -332,9 +365,14 @@ export function BoardsStep({ p }: { p: ProjectDetailDto }) {
                     </div>
                   )}
                 </div>
-                {chip ? (
+                {chip || comments > 0 ? (
                   <span className="pbadges">
-                    <span className={`chip ${chip.tone}`}>{chip.label}</span>
+                    {comments > 0 ? (
+                      <span className="chip warn" aria-label={`${comments} open comments`}>
+                        💬 {comments}
+                      </span>
+                    ) : null}
+                    {chip ? <span className={`chip ${chip.tone}`}>{chip.label}</span> : null}
                   </span>
                 ) : null}
                 <div className="cap">
@@ -354,7 +392,11 @@ export function BoardsStep({ p }: { p: ProjectDetailDto }) {
           scene={scene}
           index={open}
           onIndex={setOpen}
-          onClose={() => setOpen(null)}
+          onClose={() => {
+            setOpen(null);
+            setFocusThread(null);
+          }}
+          focusThread={focusThread}
           canEdit={v.canEdit && scene.status !== "approved"}
           busy={working}
           {...(canApprove ? { onApprove: () => requestApprove(scene) } : {})}
@@ -420,6 +462,7 @@ function PanelEditor({
   canEdit,
   busy,
   onApprove,
+  focusThread = null,
 }: {
   projectId: string;
   scene: SceneBoard;
@@ -430,6 +473,8 @@ function PanelEditor({
   busy: boolean;
   /** Present when the board can be approved now (asks for confirmation if panels failed). */
   onApprove?: () => void;
+  /** Thread to open on arrival (from a notification link). */
+  focusThread?: string | null;
 }) {
   const change = useChangePanel(projectId);
   const revert = useRevertPanel(projectId);
@@ -440,6 +485,16 @@ function PanelEditor({
   const [fixArea, setFixArea] = useState<Area | null>(null);
   const [hoverArea, setHoverArea] = useState<Area | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const createThread = useCreateThread(projectId);
+  const [tab, setTab] = useState(focusThread ? "comments" : "review");
+  const [activeThread, setActiveThread] = useState<string | null>(focusThread);
+  useEffect(() => {
+    if (focusThread) {
+      setTab("comments");
+      setActiveThread(focusThread);
+    }
+  }, [focusThread]);
+  const comments = useTargetComments(projectId, "panel", scene.panels[index]?.shotId ?? null);
   // Start each panel with an empty change box.
   useEffect(() => {
     setComment("");
@@ -447,6 +502,7 @@ function PanelEditor({
     setHoverArea(null);
     setConfirmPanel(false);
   }, [index]);
+  const activeArea = comments.threads.find(({ t }) => t.id === activeThread)?.t.area ?? null;
   const use = (text: string, area: Area | null) => {
     setComment(text);
     setFixArea(area);
@@ -467,7 +523,34 @@ function PanelEditor({
 
   return (
     <ImageViewer
-      highlight={hoverArea ?? fixArea}
+      highlight={hoverArea ?? fixArea ?? (tab === "comments" ? activeArea : null)}
+      tab={tab}
+      onTab={setTab}
+      markers={tab === "comments" ? comments.markers : []}
+      activeMarker={activeThread}
+      onMarker={(id) => {
+        setTab("comments");
+        setActiveThread(id);
+      }}
+      commentPending={createThread.isPending}
+      onCommentArea={(area, draft) =>
+        createThread.mutate(
+          {
+            targetType: "panel",
+            targetId: panel.shotId,
+            targetVersionId: cv?.id ?? null,
+            area,
+            body: draft.text.trim(),
+            mentions: draft.mentions.map((m) => m.id),
+          },
+          {
+            onSuccess: (r) => {
+              setTab("comments");
+              setActiveThread(r.threadId);
+            },
+          },
+        )
+      }
       items={items}
       index={index}
       onIndex={onIndex}
@@ -780,6 +863,23 @@ function PanelEditor({
               </div>
               {revert.isError ? <p className="err">{revert.error.message}</p> : null}
             </>
+          ),
+        },
+        {
+          key: "comments",
+          label: (
+            <>Comments {comments.open > 0 ? <span className="chip">{comments.open}</span> : null}</>
+          ),
+          render: () => (
+            <CommentsPane
+              projectId={projectId}
+              targetType="panel"
+              targetId={panel.shotId}
+              targetVersionId={cv?.id ?? null}
+              threads={comments.threads}
+              active={activeThread}
+              onSelect={setActiveThread}
+            />
           ),
         },
         {
