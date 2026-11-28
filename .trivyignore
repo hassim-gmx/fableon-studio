@@ -1,0 +1,7 @@
+# Accepted image-scan findings (approved by the project owner, 28 Nov 2026). Each entry names its
+# reason and an expiry; CI fails again after the expiry.
+
+# aws-smithy-json DoS via deeply nested JSON. Listed in the Cargo.lock that @temporalio/core-bridge
+# ships; only reached by AWS calls inside Temporal's Rust core, which we do not make. Fix: upgrade
+# the Temporal TypeScript SDK.
+CVE-2026-18140 exp:2026-12-31

@@ -43,7 +43,16 @@ every pull request, plus a manual pass over the items below.
 | `postcss` (inside Next.js) | High and moderate | Build time only | Follows the next Next.js patch release. |
 | `esbuild` (inside tooling) | Low | Development server only | No production exposure. |
 
+## Container images
+
+Base image moved from Node 22.14.0 to 22.23.5 with OS security updates, and npm and corepack
+removed from the runtime images. Trivy (critical and high, fixable): API image 0 findings; worker
+image 1, accepted by the project owner until 31 Dec 2026 in `.trivyignore` (aws-smithy-json in the
+Temporal SDK's Rust lock file, reached only by AWS calls we do not make).
+
 ## Open items
+
+- Upgrade the Temporal TypeScript SDK (clears the accepted worker image finding).
 
 - Tracing with OpenTelemetry and prompt tracing with Langfuse are not wired (Sentry and request
   IDs are). Needs new dependencies and a Langfuse account.
