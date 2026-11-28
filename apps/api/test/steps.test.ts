@@ -53,4 +53,16 @@ describe("pipeline steps", () => {
     });
     expect(p.steps[3]).toMatchObject({ state: "done", meta: "All approved" });
   });
+
+  it("opens the keyframe run after every board is approved, then shows the run", () => {
+    const lib = { total: 5, approved: 5, waiting: 0, working: 0 };
+    const boards = { total: 3, approved: 3, waiting: 0, working: 0 };
+    const before = deriveSteps({ planner: "approved", library: lib, boards });
+    expect(before.currentStep).toBe("preflight");
+    expect(before.steps[4]).toMatchObject({ state: "current", meta: "Ready to configure" });
+    const paused = deriveSteps({ planner: "approved", library: lib, boards, run: "paused" });
+    expect(paused.steps[4]).toMatchObject({ state: "done", meta: "Started" });
+    expect(paused.currentStep).toBe("run");
+    expect(paused.steps[5]).toMatchObject({ state: "current", meta: "Waiting for you" });
+  });
 });

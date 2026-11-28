@@ -148,6 +148,8 @@ export const workerEnvSchema = z
     MODAL_SCORER_SECRET: optional(str),
     RESEND_API_KEY: optional(str),
     EMAIL_FROM: optional(str),
+    /** Base URL of the web app, for links in notifications the worker writes (run updates). */
+    WEB_APP_URL: required(url).default("http://localhost:3000"),
     SLACK_WEBHOOK_URL: optional(url),
   })
   .superRefine((env, ctx) => {

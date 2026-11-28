@@ -169,6 +169,72 @@ export interface StoryboardActivities {
 }
 
 /** Error types an activity throws that must never be retried by Temporal. */
+// --- Keyframe runs (Phase 6) ------------------------------------------------------------------
+
+export interface RunRef extends LibraryRef {
+  runId: string;
+}
+
+/** One keyframe to make: a shot's start frame, or its end frame (moving shots). */
+export interface RunItem {
+  shotId: string;
+  code: string;
+  slot: "start" | "end";
+}
+
+export interface RunScene {
+  sceneId: string;
+  code: string;
+  items: RunItem[];
+}
+
+export interface KeyframeResult {
+  shotId: string;
+  slot: "start" | "end";
+  keyframeId: string;
+  pass: boolean;
+  fixDelta: string | null;
+}
+
+export type RunNotice = "paused" | "completed" | "failed" | "cancelled";
+
+export interface KeyframeActivities {
+  /** Freeze the inputs (Bible, approved panels, locked references) and return the run plan. */
+  runPrepare(input: RunRef): Promise<RunScene[]>;
+  /** Draw one keyframe (attempt 1) or fix one (attempt 2, an edit of the failed keyframe). */
+  keyframeGenerate(
+    input: RunRef & {
+      item: RunItem;
+      attempt: number;
+      fixDelta: string | null;
+      baseKeyframeId: string | null;
+      /** For an end frame: the start keyframe it continues from. */
+      startKeyframeId: string | null;
+    },
+  ): Promise<string>;
+  /** One review call for a scene's keyframes; neighbours and panels give continuity. */
+  keyframeReview(
+    input: RunRef & { sceneId: string; keyframeIds: string[]; attempt: number },
+  ): Promise<KeyframeResult[]>;
+  /** A keyframe that could not be drawn goes to a person instead of failing the run. */
+  keyframeNeedsHuman(
+    input: RunRef & { item: RunItem; attempt: number; note: string },
+  ): Promise<void>;
+  runStatus(
+    input: RunRef & {
+      status: "running" | "paused" | "completed" | "failed" | "cancelled";
+      note: string | null;
+      gateSceneId: string | null;
+    },
+  ): Promise<void>;
+  /** One line in the run's activity feed, plus a live progress event. */
+  runEvent(input: RunRef & { text: string; sceneId?: string | null }): Promise<void>;
+  /** At a gate: approve the passed keyframes of the scene the person just approved. */
+  sceneApproveKeyframes(input: RunRef & { sceneId: string; memberId: string }): Promise<number>;
+  /** Notifications for reviewers; returns the outbox ids to deliver. */
+  runNotify(input: RunRef & { notice: RunNotice; text: string }): Promise<string[]>;
+}
+
 /** Notification delivery (email, Slack). Runs on the notify queue. */
 export interface NotifyActivities {
   deliverNotifications(input: { tenantId: string; ids: string[] }): Promise<{ sent: number }>;

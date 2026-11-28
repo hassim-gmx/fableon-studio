@@ -117,6 +117,7 @@ interface Row extends Record<string, unknown> {
   board_approved: string | number;
   board_waiting: string | number;
   board_working: string | number;
+  run_status: string | null;
 }
 
 /** Items waiting on a person anywhere in the pipeline. Extended as later phases add tables. */
@@ -125,6 +126,7 @@ const awaitingSql = sql`(
          and pl.version = (select max(version) from plan where project_id = p.id))
   or exists(select 1 from asset a where a.project_id = p.id and a.status = 'awaiting_approval')
   or exists(select 1 from scene sc where sc.project_id = p.id and sc.board_status in ('awaiting_approval', 'needs_human'))
+  or exists(select 1 from keyframe_run kr where kr.project_id = p.id and kr.status = 'paused')
   or exists(select 1 from panel_version pv join shot s on s.id = pv.shot_id where s.project_id = p.id and pv.status = 'awaiting_approval')
   or exists(select 1 from keyframe k join keyframe_run r on r.id = k.run_id where r.project_id = p.id and k.status = 'awaiting_approval')
 )`;
@@ -138,6 +140,7 @@ function stepInputs(r: Row) {
       waiting: Number(r.lib_waiting),
       working: Number(r.lib_working),
     },
+    run: r.run_status,
     boards: {
       total: Number(r.board_total),
       approved: Number(r.board_approved),
@@ -186,6 +189,7 @@ function selectProjects(principal: Principal) {
       (select count(*) from scene sc where sc.project_id = p.id and sc.board_status = 'approved') as board_approved,
       (select count(*) from scene sc where sc.project_id = p.id and sc.board_status in ('awaiting_approval', 'needs_human')) as board_waiting,
       (select count(*) from scene sc where sc.project_id = p.id and sc.board_status in ('generating', 'in_review')) as board_working,
+      (select kr.status::text from keyframe_run kr where kr.project_id = p.id order by kr.created_at desc limit 1) as run_status,
       ${awaitingSql} as awaiting,
       exists(select 1 from project_member pm where pm.project_id = p.id and pm.member_id = ${principal.memberId}
              and pm.role in ('owner', 'editor', 'reviewer')) as on_review_team

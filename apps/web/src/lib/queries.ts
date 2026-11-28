@@ -710,3 +710,156 @@ export function useMarkRead() {
     onSettled: () => void qc.invalidateQueries({ queryKey: ["notifications"] }),
   });
 }
+
+// --- Keyframe runs ------------------------------------------------------------------------------
+
+export type RunQuality = "low" | "medium" | "high";
+export interface PreflightOptions {
+  sceneCodes: string[] | null;
+  endFrames: boolean;
+  quality: RunQuality;
+  retries: number;
+}
+export interface Preflight {
+  ready: boolean;
+  blocker: string | null;
+  canEdit: boolean;
+  scenes: {
+    sceneId: string;
+    code: string;
+    name: string;
+    shots: number;
+    keyframes: number;
+    approved: boolean;
+  }[];
+  shots: number;
+  keyframes: number;
+  endFrames: { count: number; shots: string[] };
+  characters: { name: string; shots: number }[];
+  locations: number;
+  estimate: { keyframes: number; usd: number; minutes: number; overnightUsd: number };
+  perKeyframeUsd: number;
+  spentUsd: number;
+  projectCapUsd: number | null;
+  team: { id: string; name: string; role: string }[];
+  activeRunId: string | null;
+}
+
+export function usePreflight(projectId: string, o: PreflightOptions) {
+  const api = useApi();
+  const params = new URLSearchParams({
+    endFrames: String(o.endFrames),
+    quality: o.quality,
+    retries: String(o.retries),
+    ...(o.sceneCodes ? { scenes: o.sceneCodes.join(",") } : {}),
+  });
+  return useQuery({
+    queryKey: ["preflight", projectId, o],
+    queryFn: () => api<Preflight>(`/v1/projects/${projectId}/preflight?${params.toString()}`),
+    placeholderData: (prev) => prev,
+  });
+}
+
+export interface RunView {
+  id: string;
+  status: string;
+  note: string | null;
+  flow: string;
+  lane: string;
+  gate: { sceneId: string; code: string } | null;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  estimateUsd: number;
+  spentUsd: number;
+  budgetCapUsd: number | null;
+  counts: { total: number; ready: number; passed: number; needsHuman: number };
+  scenes: {
+    sceneId: string;
+    code: string;
+    name: string;
+    total: number;
+    ready: number;
+    passed: number;
+    needsHuman: number;
+    stage: string;
+    keyframes: {
+      id: string;
+      code: string;
+      slot: string;
+      status: string;
+      url: string | null;
+      attempt: number;
+    }[];
+  }[];
+  feed: { at: string; text: string }[];
+  canEdit: boolean;
+}
+
+export const runKey = (id: string) => ["run", id] as const;
+
+export function useLatestRun(projectId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: runKey(projectId),
+    queryFn: () => api<{ run: RunView | null }>(`/v1/projects/${projectId}/runs/latest`),
+    // Live events refresh it at once; poll while it is active as a safety net.
+    refetchInterval: (q) =>
+      q.state.data?.run && ["scheduled", "running", "cancelling"].includes(q.state.data.run.status)
+        ? 4000
+        : 60_000,
+  });
+}
+
+export function useStartRun(projectId: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: {
+      sceneCodes: string[];
+      endFrames: boolean;
+      quality: RunQuality;
+      retries: number;
+      lane: "live" | "overnight";
+      flow: "all" | "scene" | "pilot";
+      budgetCapUsd: number | null;
+      pauseAfterNeedsHuman: number;
+    }) => api<{ runId: string }>(`/v1/projects/${projectId}/runs`, { method: "POST", body: v }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: runKey(projectId) });
+      void qc.invalidateQueries({ queryKey: ["preflight", projectId] });
+      void qc.invalidateQueries({ queryKey: qk.project(projectId) });
+    },
+  });
+}
+
+export function useRunAction(projectId: string, action: "continue" | "cancel") {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (runId: string) =>
+      api(`/v1/projects/${projectId}/runs/${runId}/${action}`, { method: "POST" }),
+    onMutate: async () => {
+      await qc.cancelQueries({ queryKey: runKey(projectId) });
+      const prev = qc.getQueryData<{ run: RunView | null }>(runKey(projectId));
+      if (prev?.run)
+        qc.setQueryData(runKey(projectId), {
+          run: {
+            ...prev.run,
+            gate: null,
+            status: action === "cancel" ? "cancelling" : "running",
+            note:
+              action === "cancel"
+                ? "Cancelling after the current keyframes finish…"
+                : "Continuing…",
+          },
+        });
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(runKey(projectId), ctx.prev),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: runKey(projectId) });
+      void qc.invalidateQueries({ queryKey: qk.project(projectId) });
+    },
+  });
+}

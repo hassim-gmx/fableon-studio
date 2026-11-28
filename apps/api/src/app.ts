@@ -55,6 +55,7 @@ import {
   setThreadStatus,
 } from "./services/comments";
 import { approvePlan, editBibleFile, getPlan, startIntake } from "./services/plan";
+import { cancelRun, continueRun, getPreflight, getRun, startRun } from "./services/runs";
 import { confirmPlannerUpload, issuePlannerUpload } from "./services/uploads";
 import { SseHub } from "./sse";
 
@@ -826,6 +827,94 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       .parse(req.body);
     await markNotificationsRead(deps.db, principal, ids);
     return { ok: true };
+  });
+
+  // --- Keyframe runs (Phase 6) --------------------------------------------------------------------
+  const runParams = z.object({ projectId: z.uuid(), runId: z.uuid() });
+  const runOptions = z.object({
+    sceneCodes: z.array(z.string().regex(/^S\d{2}$/)).max(200),
+    endFrames: z.boolean(),
+    quality: z.enum(["low", "medium", "high"]),
+    // Two automatic attempts in total (ADR-0003): at most one fix.
+    retries: z.number().int().min(0).max(1),
+    lane: z.enum(["live", "overnight"]),
+  });
+
+  app.get("/v1/projects/:projectId/preflight", async (req) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    const q = z
+      .object({
+        scenes: z.string().max(2000).optional(),
+        endFrames: z.stringbool().default(true),
+        quality: z.enum(["low", "medium", "high"]).default("medium"),
+        retries: z.coerce.number().int().min(0).max(1).default(1),
+        lane: z.enum(["live", "overnight"]).default("live"),
+      })
+      .parse(req.query);
+    const sceneCodes =
+      q.scenes === undefined
+        ? await withTenant(deps.db, principal.tenantId, async (tx) =>
+            (
+              await tx
+                .select({ code: tables.scene.code })
+                .from(tables.scene)
+                .where(eq(tables.scene.projectId, projectId))
+                .orderBy(tables.scene.ordinal)
+            ).map((r) => r.code),
+          )
+        : q.scenes.split(",").filter(Boolean);
+    return getPreflight(deps.db, principal, projectId, { ...q, sceneCodes });
+  });
+
+  app.post("/v1/projects/:projectId/runs", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    const input = runOptions
+      .extend({
+        flow: z.enum(["all", "scene", "pilot"]),
+        budgetCapUsd: z.number().positive().max(10_000).nullable(),
+        pauseAfterNeedsHuman: z.number().int().min(0).max(500).default(3),
+      })
+      .parse(req.body);
+    const result = await idempotent(req, principal, "run.start", async () => ({
+      status: 202,
+      body: await startRun(
+        deps.db,
+        await deps.temporal(),
+        principal,
+        projectId,
+        deps.queuePrefix,
+        input,
+      ),
+    }));
+    return reply.status(result.status).send(result.body);
+  });
+
+  app.get("/v1/projects/:projectId/runs/latest", async (req) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    return getRun(deps.db, deps.store, principal, projectId, "latest");
+  });
+
+  app.post("/v1/projects/:projectId/runs/:runId/continue", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId, runId } = runParams.parse(req.params);
+    const result = await idempotent(req, principal, "run.continue", async () => {
+      await continueRun(deps.db, deps.redis, await deps.temporal(), principal, projectId, runId);
+      return { status: 202, body: { status: "running" } };
+    });
+    return reply.status(result.status).send(result.body);
+  });
+
+  app.post("/v1/projects/:projectId/runs/:runId/cancel", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId, runId } = runParams.parse(req.params);
+    const result = await idempotent(req, principal, "run.cancel", async () => {
+      await cancelRun(deps.db, deps.redis, await deps.temporal(), principal, projectId, runId);
+      return { status: 202, body: { status: "cancelling" } };
+    });
+    return reply.status(result.status).send(result.body);
   });
 
   registerClerkWebhooks(app, {

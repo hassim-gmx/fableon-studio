@@ -376,6 +376,10 @@ export const keyframeRun = pgTable(
     configJson: jsonb("config_json").notNull(),
     inputsSnapshot: jsonb("inputs_snapshot"),
     status: runStatusEnum("status").notNull().default("scheduled"),
+    /** What the run is doing or why it stopped, in plain words for the monitor. */
+    statusNote: text("status_note"),
+    /** While paused at a gate: the scene waiting for approval (null when paused for failures). */
+    gateSceneId: uuid("gate_scene_id"),
     costEstimateUsd: money("cost_estimate_usd").notNull(),
     costActualUsd: money("cost_actual_usd").notNull().default(0),
     budgetCapUsd: money("budget_cap_usd"),

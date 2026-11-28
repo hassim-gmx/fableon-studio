@@ -19,3 +19,6 @@ export const boardWorkflowIdFor = (sceneId: string): string => `board-${sceneId}
 export type { NotifyWorkflowInput } from "./workflows/notify";
 /** One delivery workflow per comment; duplicates are refused, so a retried request sends once. */
 export const notifyWorkflowId = (commentId: string): string => `notify-${commentId}`;
+export type { KeyframeRunInput } from "./workflows/keyframes";
+/** One workflow per keyframe run (the run row's id). */
+export const keyframeRunWorkflowId = (runId: string): string => `keyframe-run-${runId}`;

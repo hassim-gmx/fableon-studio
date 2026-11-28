@@ -22,6 +22,8 @@ export interface StepInputs {
   planner: PlannerState;
   library?: Counts;
   boards?: Counts;
+  /** Status of the latest keyframe run, if any. */
+  run?: string | null;
 }
 
 interface Counts {
@@ -90,6 +92,29 @@ export function deriveSteps(input: StepInputs): DerivedProgress {
               ? `${b.approved} of ${b.total} approved`
               : "Not started";
       return { step, label, state: "current", meta };
+    }
+    const boardsDone = !!b && b.total > 0 && b.approved === b.total;
+    const run = input.run ?? null;
+    if (step === "preflight" && (boardsDone || run)) {
+      if (run) return { step, label, state: "done", meta: "Started" };
+      return { step, label, state: "current", meta: "Ready to configure" };
+    }
+    if (step === "run" && run) {
+      const meta: Record<string, string> = {
+        scheduled: "Starting",
+        running: "Running",
+        paused: "Waiting for you",
+        cancelling: "Cancelling",
+        cancelled: "Cancelled",
+        failed: "Stopped",
+        completed: "Finished",
+      };
+      return {
+        step,
+        label,
+        state: run === "completed" ? "done" : "current",
+        meta: meta[run] ?? run,
+      };
     }
     return { step, label, state: "locked", meta: locked };
   });

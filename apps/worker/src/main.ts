@@ -12,6 +12,7 @@ import { createIntakeActivities } from "./intake-activities";
 import { createBoardActivities } from "./board-activities";
 import { createLibraryActivities } from "./library-activities";
 import { createNotifyActivities } from "./notify-activities";
+import { createRunActivities } from "./run-activities";
 
 loadRootEnv();
 const env: WorkerEnv = parseEnv("worker", workerEnvSchema, process.env);
@@ -54,6 +55,14 @@ const activities = {
     lockQuality: env.LIBRARY_LOCK_QUALITY,
   }),
   ...createBoardActivities({ db: db.db, redis, store, gateway, passScore: env.REVIEW_PASS_SCORE }),
+  ...createRunActivities({
+    db: db.db,
+    redis,
+    store,
+    gateway,
+    passScore: env.REVIEW_PASS_SCORE,
+    webAppUrl: env.WEB_APP_URL,
+  }),
   ...createNotifyActivities({
     db: db.db,
     resendApiKey: env.RESEND_API_KEY,
