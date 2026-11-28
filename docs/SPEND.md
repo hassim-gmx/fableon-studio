@@ -20,9 +20,10 @@ Budget: $50 (hard stop at $45).
 | 28 Nov | Your library run in the browser (Railway): 24 drafts, 8 fixes, 32 reviews, 1 lock, 1 caption | 66 | n/a | n/a | 33 | 1.3005 |
 | 28 Nov | Your library run, continued (Railway): drafts, fixes, final versions, reviews, captions | 77 | n/a | n/a | 43 | 2.2486 |
 | 28 Nov | Your storyboard run, scene 1 (Railway): 7 panels, 5 automatic fixes, 3 board reviews | 15 | 105,848 | 8,927 | 12 | 0.8676 |
-| | **Total** | **184** | | | **97** | **4.9220** |
+| 28 Nov | Your panel changes on scene 1 (Railway): 5 redraws, 5 panel reviews | 10 | 51,177 | 5,866 | 5 | 0.3741 |
+| | **Total** | **194** | | | **102** | **5.2961** |
 
-Remaining: about $45.08 of $50.
+Remaining: about $44.70 of $50.
 
 Note: panels cost about $0.064 each (up to 7 reference images per call), above the $0.045 estimate.
 
