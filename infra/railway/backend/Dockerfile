@@ -10,7 +10,8 @@ FROM base AS build
 ARG GIT_SHA=dev
 WORKDIR /repo
 COPY . .
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
+# Railway rejects BuildKit cache mounts without its own cache-key prefix, so no cache mount here.
+RUN pnpm install --frozen-lockfile
 RUN pnpm --filter @storyforge/api build && pnpm --filter @storyforge/worker build \
  && pnpm --filter @storyforge/api deploy --prod /out/api && cp -r apps/api/dist /out/api/dist \
  && cp -r packages/db/migrations /out/api/migrations \
