@@ -25,11 +25,11 @@ const SCENES: RunScene[] = [
 ];
 
 /** Fakes: a keyframe passes unless its first draw is listed in `failFirst`. */
-function fakes(opts: { failFirst?: string[]; brokenDraw?: string } = {}) {
+function fakes(opts: { failFirst?: string[]; brokenDraw?: string; scenes?: RunScene[] } = {}) {
   const log: string[] = [];
   let n = 0;
   const acts: KeyframeActivities & NotifyActivities = {
-    runPrepare: () => Promise.resolve(SCENES),
+    runPrepare: () => Promise.resolve(opts.scenes ?? SCENES),
     keyframeGenerate: (i) => {
       const id = `${i.item.shotId}:${i.item.slot}#${i.attempt}`;
       if (opts.brokenDraw === id) return Promise.reject(new Error("provider down"));
@@ -182,5 +182,52 @@ describe("keyframe run workflow", () => {
     expect(log).toContain("status paused");
     expect(log).not.toContain("draw c:start#1");
     expect(log).toContain("status cancelled");
+  });
+
+  it("resumes without redrawing: keeps reviewed keyframes, reviews drawn ones, skips approved scenes", async () => {
+    const scenes: RunScene[] = [
+      {
+        sceneId: "sc0",
+        code: "S00",
+        approved: true,
+        items: [{ shotId: "z", code: "S00_SH01", slot: "start" }],
+      },
+      {
+        sceneId: "sc1",
+        code: "S01",
+        items: [
+          {
+            shotId: "a",
+            code: "S01_SH01",
+            slot: "start",
+            existing: {
+              keyframeId: "a:start#1",
+              attempt: 1,
+              reviewed: true,
+              pass: true,
+              fixDelta: null,
+            },
+          },
+          {
+            shotId: "b",
+            code: "S01_SH02",
+            slot: "start",
+            existing: {
+              keyframeId: "b:start#1",
+              attempt: 1,
+              reviewed: false,
+              pass: false,
+              fixDelta: null,
+            },
+          },
+          { shotId: "b", code: "S01_SH02", slot: "end" },
+        ],
+      },
+    ];
+    const log = await run({ flow: "all", retries: 1 }, { scenes }, () => Promise.resolve());
+    expect(log.filter((l) => l.startsWith("draw"))).toEqual(["draw b:end#1 from b:start#1"]);
+    expect(log).toContain("review sc1 2");
+    expect(log).not.toContain("review sc0 1");
+    expect(log).toContain("status completed");
   });
 });

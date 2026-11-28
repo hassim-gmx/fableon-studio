@@ -55,7 +55,7 @@ import {
   setThreadStatus,
 } from "./services/comments";
 import { approvePlan, editBibleFile, getPlan, startIntake } from "./services/plan";
-import { cancelRun, continueRun, getPreflight, getRun, startRun } from "./services/runs";
+import { cancelRun, continueRun, getPreflight, getRun, resumeRun, startRun } from "./services/runs";
 import { confirmPlannerUpload, issuePlannerUpload } from "./services/uploads";
 import { SseHub } from "./sse";
 
@@ -894,7 +894,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.get("/v1/projects/:projectId/runs/latest", async (req) => {
     const principal = await authenticate(req);
     const { projectId } = projectParams.parse(req.params);
-    return getRun(deps.db, deps.store, principal, projectId, "latest");
+    return getRun(
+      deps.db,
+      deps.store,
+      principal,
+      projectId,
+      "latest",
+      await deps.temporal().catch(() => undefined),
+    );
   });
 
   app.post("/v1/projects/:projectId/runs/:runId/continue", async (req, reply) => {
@@ -903,6 +910,24 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     const result = await idempotent(req, principal, "run.continue", async () => {
       await continueRun(deps.db, deps.redis, await deps.temporal(), principal, projectId, runId);
       return { status: 202, body: { status: "running" } };
+    });
+    return reply.status(result.status).send(result.body);
+  });
+
+  app.post("/v1/projects/:projectId/runs/:runId/resume", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId, runId } = runParams.parse(req.params);
+    const result = await idempotent(req, principal, "run.resume", async () => {
+      await resumeRun(
+        deps.db,
+        deps.redis,
+        await deps.temporal(),
+        principal,
+        projectId,
+        runId,
+        deps.queuePrefix,
+      );
+      return { status: 202, body: { status: "resuming" } };
     });
     return reply.status(result.status).send(result.body);
   });

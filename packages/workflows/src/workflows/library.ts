@@ -12,6 +12,7 @@ import {
   type CandidateResult,
   type LibraryActivities,
   NON_RETRYABLE,
+  RESILIENT_RETRY,
   type PreparedAsset,
 } from "../activities";
 import { taskQueue } from "../queues";
@@ -39,12 +40,7 @@ const acts = (prefix: string, queue: "text" | "vision" | "image") =>
   proxyActivities<LibraryActivities>({
     taskQueue: taskQueue(prefix, queue),
     startToCloseTimeout: "10 minutes",
-    retry: {
-      maximumAttempts: 5,
-      initialInterval: "2s",
-      backoffCoefficient: 2,
-      nonRetryableErrorTypes: NON_RETRYABLE,
-    },
+    retry: { ...RESILIENT_RETRY, nonRetryableErrorTypes: NON_RETRYABLE },
   });
 
 /**

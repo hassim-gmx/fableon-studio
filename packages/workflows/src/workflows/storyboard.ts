@@ -11,6 +11,7 @@ import {
 import {
   type Area,
   NON_RETRYABLE,
+  RESILIENT_RETRY,
   type PanelResult,
   type StoryboardActivities,
 } from "../activities";
@@ -43,12 +44,7 @@ const acts = (prefix: string, queue: "text" | "vision" | "image" | "compose") =>
   proxyActivities<StoryboardActivities>({
     taskQueue: taskQueue(prefix, queue),
     startToCloseTimeout: "10 minutes",
-    retry: {
-      maximumAttempts: 5,
-      initialInterval: "2s",
-      backoffCoefficient: 2,
-      nonRetryableErrorTypes: NON_RETRYABLE,
-    },
+    retry: { ...RESILIENT_RETRY, nonRetryableErrorTypes: NON_RETRYABLE },
   });
 
 /**

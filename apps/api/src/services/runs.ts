@@ -282,7 +282,9 @@ export async function getRun(
   projectId: string,
   /** A run id, or "latest" for the most recent run. */
   runId: string,
+  temporal?: TemporalClient,
 ): Promise<{ run: RunView | null }> {
+  if (temporal) await reconcile(db, temporal, principal, projectId);
   const data = await withTenant(db, principal.tenantId, async (tx) => {
     const access = await getAccess(tx, principal, projectId);
     const run = (
@@ -345,6 +347,8 @@ export async function getRun(
     if (!latest.has(k)) latest.set(k, r);
   }
   const sceneViews: RunView["scenes"] = [];
+  const working = ["scheduled", "running"].includes(run.status);
+  let currentFound = false;
   for (const p of plan) {
     const s = scenes.find((x) => x.code === p.code);
     if (!s) continue;
@@ -357,9 +361,15 @@ export async function getRun(
     const needsHuman = mine.filter((r) => r.k.status === "needs_human").length;
     const reviewing = mine.some((r) => r.k.status === "in_review");
     const fixing = mine.some((r) => r.k.attempt > 1 && r.k.status === "in_review");
+    const finished = mine.length > 0 && passed + needsHuman === total;
+    // The first unfinished scene of a working run is the one being drawn right now.
+    const isCurrent = working && !finished && !currentFound;
+    if (isCurrent) currentFound = true;
     const stage =
       mine.length === 0
-        ? "Waiting"
+        ? isCurrent
+          ? "Drawing"
+          : "Waiting"
         : passed + needsHuman === total
           ? run.gateSceneId === s.id
             ? "Waiting for your approval"
@@ -424,6 +434,138 @@ export async function getRun(
       canEdit: data.access.canEdit,
     },
   };
+}
+
+/**
+ * The database says a run is active but its workflow is gone (for example every retry ran out
+ * during a long outage and even the final status write failed). Say so instead of showing
+ * "Running" forever, and offer Resume.
+ */
+async function reconcile(
+  db: Database,
+  temporal: TemporalClient,
+  principal: Principal,
+  projectId: string,
+): Promise<void> {
+  const run = await withTenant(
+    db,
+    principal.tenantId,
+    async (tx) =>
+      (
+        await tx
+          .select()
+          .from(tables.keyframeRun)
+          .where(
+            and(
+              eq(tables.keyframeRun.projectId, projectId),
+              inArray(tables.keyframeRun.status, [...ACTIVE]),
+            ),
+          )
+          .orderBy(desc(tables.keyframeRun.createdAt))
+          .limit(1)
+      )[0],
+  );
+  // Give a new run a moment to register before judging it.
+  if (!run || Date.now() - run.createdAt.getTime() < 30_000) return;
+  let alive = true;
+  try {
+    const d = await temporal.workflow.getHandle(run.workflowId).describe();
+    alive = d.status.name === "RUNNING";
+  } catch (err) {
+    if (err instanceof Error && err.name === "WorkflowNotFoundError") alive = false;
+    else return; // Temporal itself is unreachable: change nothing.
+  }
+  if (alive) return;
+  await withTenant(db, principal.tenantId, (tx) =>
+    tx
+      .update(tables.keyframeRun)
+      .set({
+        status: "failed",
+        statusNote:
+          "The run stopped unexpectedly, probably after a connection problem. Resume it to carry on; keyframes already made are kept.",
+        gateSceneId: null,
+      })
+      .where(
+        and(eq(tables.keyframeRun.id, run.id), inArray(tables.keyframeRun.status, [...ACTIVE])),
+      ),
+  );
+}
+
+/** Resume a stopped run: the same workflow id starts again and skips what is already made. */
+export async function resumeRun(
+  db: Database,
+  redis: Redis,
+  temporal: TemporalClient,
+  principal: Principal,
+  projectId: string,
+  runId: string,
+  queuePrefix: string,
+): Promise<void> {
+  const run = await withTenant(db, principal.tenantId, async (tx) => {
+    const access = await getAccess(tx, principal, projectId);
+    if (!access.canEdit) throw new HttpError(403, "Only owners and editors can resume a run.");
+    const r = (
+      await tx
+        .select()
+        .from(tables.keyframeRun)
+        .where(and(eq(tables.keyframeRun.id, runId), eq(tables.keyframeRun.projectId, projectId)))
+        .limit(1)
+    )[0];
+    if (!r) throw new HttpError(404, "That run does not exist.");
+    if (r.status !== "failed") throw new HttpError(409, "Only a stopped run can be resumed.");
+    const other = await tx
+      .select({ id: tables.keyframeRun.id })
+      .from(tables.keyframeRun)
+      .where(
+        and(
+          eq(tables.keyframeRun.projectId, projectId),
+          inArray(tables.keyframeRun.status, [...ACTIVE]),
+        ),
+      )
+      .limit(1);
+    if (other[0]) throw new HttpError(409, "Another run is in progress.");
+    await tx
+      .update(tables.keyframeRun)
+      .set({ status: "scheduled", statusNote: "Resuming…", finishedAt: null })
+      .where(eq(tables.keyframeRun.id, runId));
+    return r;
+  });
+  const config = run.configJson as { retries: number; pauseAfterNeedsHuman?: number };
+  try {
+    await temporal.workflow.start("keyframeRunWorkflow", {
+      taskQueue: taskQueue(queuePrefix, "workflows"),
+      workflowId: run.workflowId,
+      args: [
+        {
+          tenantId: principal.tenantId,
+          projectId,
+          runId,
+          queuePrefix,
+          flow: run.flow,
+          retries: config.retries,
+          pauseAfterNeedsHuman: config.pauseAfterNeedsHuman ?? 3,
+        },
+      ],
+      // Only a run whose workflow ended badly may start again under the same id.
+      workflowIdReusePolicy: "ALLOW_DUPLICATE_FAILED_ONLY",
+    });
+  } catch (err) {
+    await withTenant(db, principal.tenantId, (tx) =>
+      tx
+        .update(tables.keyframeRun)
+        .set({
+          status: "failed",
+          statusNote: "The run could not be resumed. Try again in a minute.",
+        })
+        .where(eq(tables.keyframeRun.id, runId)),
+    );
+    throw err;
+  }
+  await publishProjectEvent(redis, {
+    type: "project.updated",
+    projectId,
+    at: new Date().toISOString(),
+  });
 }
 
 function textOf(detail: unknown): string {

@@ -186,6 +186,33 @@ export function createRunActivities(deps: RunDeps): KeyframeActivities {
           .select({ id: tables.shot.id, code: tables.shot.code })
           .from(tables.shot)
           .where(eq(tables.shot.projectId, ref.projectId));
+        // A resumed run keeps what it already made: the latest attempt per shot and slot.
+        const made = await tx
+          .select({
+            k: tables.keyframe,
+            verdict: tables.review.verdict,
+            fix: tables.review.fixDelta,
+          })
+          .from(tables.keyframe)
+          .leftJoin(tables.review, eq(tables.review.id, tables.keyframe.reviewId))
+          .where(eq(tables.keyframe.runId, ref.runId))
+          .orderBy(desc(tables.keyframe.attempt));
+        const latest = new Map<string, (typeof made)[number]>();
+        for (const m of made) {
+          const k = `${m.k.shotId}:${m.k.slot}`;
+          if (!latest.has(k)) latest.set(k, m);
+        }
+        const existing = (shotId: string, slot: "start" | "end") => {
+          const m = latest.get(`${shotId}:${slot}`);
+          if (!m?.k.imageKey) return null;
+          return {
+            keyframeId: m.k.id,
+            attempt: m.k.attempt,
+            reviewed: m.k.reviewId !== null,
+            pass: m.k.status === "awaiting_approval" || m.k.status === "approved",
+            fixDelta: m.fix ?? null,
+          };
+        };
         return plan.flatMap((p): RunScene[] => {
           const scene = scenes.find((x) => x.code === p.code);
           if (!scene) return [];
@@ -195,10 +222,22 @@ export function createRunActivities(deps: RunDeps): KeyframeActivities {
               code: p.code,
               items: p.shots.flatMap((s) => {
                 const shot = shots.find((x) => x.code === s.code);
-                return shot ? s.slots.map((slot) => ({ shotId: shot.id, code: s.code, slot })) : [];
+                return shot
+                  ? s.slots.map((slot) => ({
+                      shotId: shot.id,
+                      code: s.code,
+                      slot,
+                      existing: existing(shot.id, slot),
+                    }))
+                  : [];
               }),
             },
-          ];
+          ].map((sc) => ({
+            ...sc,
+            approved:
+              sc.items.length > 0 &&
+              sc.items.every((i) => latest.get(`${i.shotId}:${i.slot}`)?.k.status === "approved"),
+          }));
         });
       });
     },
@@ -357,30 +396,41 @@ export function createRunActivities(deps: RunDeps): KeyframeActivities {
       }
 
       return withTenant(db, input.tenantId, async (tx) => {
-        // Idempotent per (run, shot, slot, attempt): a retried activity returns the same row.
+        // Idempotent per (run, shot, slot, attempt): a retried activity returns the same row,
+        // and a row left without an image (its draw failed earlier) is filled in.
+        const values = {
+          tenantId: input.tenantId,
+          runId: input.runId,
+          shotId: input.item.shotId,
+          slot: input.item.slot,
+          parentKeyframeId: input.baseKeyframeId,
+          imageKey: result.imageKey,
+          width: result.width,
+          height: result.height,
+          quality: config.quality,
+          promptHash: result.hash,
+          promptSpecJson: { prompt: result.prompt, fixDelta: input.fixDelta },
+          inputRefs: {
+            refs: result.refs,
+            panelVersionId: snap.panels[input.item.shotId]?.versionId,
+          },
+          attempt: input.attempt,
+          status: "in_review" as const,
+          costUsd: result.cost,
+        };
         const inserted = await tx
           .insert(tables.keyframe)
-          .values({
-            tenantId: input.tenantId,
-            runId: input.runId,
-            shotId: input.item.shotId,
-            slot: input.item.slot,
-            parentKeyframeId: input.baseKeyframeId,
-            imageKey: result.imageKey,
-            width: result.width,
-            height: result.height,
-            quality: config.quality,
-            promptHash: result.hash,
-            promptSpecJson: { prompt: result.prompt, fixDelta: input.fixDelta },
-            inputRefs: {
-              refs: result.refs,
-              panelVersionId: snap.panels[input.item.shotId]?.versionId,
-            },
-            attempt: input.attempt,
-            status: "in_review",
-            costUsd: result.cost,
+          .values(values)
+          .onConflictDoUpdate({
+            target: [
+              tables.keyframe.runId,
+              tables.keyframe.shotId,
+              tables.keyframe.slot,
+              tables.keyframe.attempt,
+            ],
+            set: values,
+            setWhere: sql`${tables.keyframe.imageKey} is null`,
           })
-          .onConflictDoNothing()
           .returning({ id: tables.keyframe.id });
         if (inserted[0]) return inserted[0].id;
         const existing = await tx

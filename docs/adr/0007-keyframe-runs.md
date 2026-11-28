@@ -29,3 +29,16 @@ money, must survive closed tabs and worker restarts, and must stop for people at
 - Keyframes per scene are as fast as the slowest panel plus two review calls.
 - The run plan and estimate come from the same code (`runPlan`, `runEstimate`) on the screen and
   in the workflow, so the count never disagrees (sample: 19 with end frames, 17 without).
+
+## Addendum (28 Nov): outages and resume
+The first live run stopped after a 2-minute DNS outage (the Railway host did not resolve): every
+activity used its 5 quick retries in about 30 seconds and even the final status write failed, so
+the screen showed "Running" with no progress. Now:
+- Activities in the library, storyboard and run workflows use `RESILIENT_RETRY` (back off to 2
+  minutes, about 15 minutes in total), so an outage pauses work instead of ending it.
+- A stopped run can be resumed under the same workflow id (`ALLOW_DUPLICATE_FAILED_ONLY`):
+  `runPrepare` reports the keyframes already made; reviewed ones keep their result, drawn ones go
+  straight to review, approved scenes and their gates are skipped. Nothing is drawn twice.
+- The monitor reconciles: a run marked active whose workflow is gone is shown as stopped with a
+  Resume button.
+

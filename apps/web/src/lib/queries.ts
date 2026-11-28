@@ -833,7 +833,7 @@ export function useStartRun(projectId: string) {
   });
 }
 
-export function useRunAction(projectId: string, action: "continue" | "cancel") {
+export function useRunAction(projectId: string, action: "continue" | "cancel" | "resume") {
   const api = useApi();
   const qc = useQueryClient();
   return useMutation({

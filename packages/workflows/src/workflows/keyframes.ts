@@ -12,6 +12,7 @@ import {
   type KeyframeActivities,
   type KeyframeResult,
   NON_RETRYABLE,
+  RESILIENT_RETRY,
   type RunItem,
   type RunNotice,
 } from "../activities";
@@ -38,12 +39,7 @@ const acts = (prefix: string, queue: "text" | "vision" | "image") =>
   proxyActivities<KeyframeActivities>({
     taskQueue: taskQueue(prefix, queue),
     startToCloseTimeout: "10 minutes",
-    retry: {
-      maximumAttempts: 5,
-      initialInterval: "2s",
-      backoffCoefficient: 2,
-      nonRetryableErrorTypes: NON_RETRYABLE,
-    },
+    retry: { ...RESILIENT_RETRY, nonRetryableErrorTypes: NON_RETRYABLE },
   });
 
 const key = (i: { shotId: string; slot: string }) => `${i.shotId}:${i.slot}`;
@@ -111,9 +107,33 @@ export async function keyframeRunWorkflow(input: KeyframeRunInput): Promise<void
 
     for (const [i, scene] of scenes.entries()) {
       if (isCancelled()) break;
-      await event(`${scene.code}: drawing ${scene.items.length} keyframes.`, scene.sceneId);
+      if (scene.approved) continue;
       const results = new Map<string, KeyframeResult>();
       const ids = new Map<string, string>();
+      // On resume, keep what was already made: reviewed keyframes keep their result, drawn ones
+      // go straight to review, and only missing ones are drawn.
+      const attempts = new Map<string, number>();
+      for (const item of scene.items) {
+        const x = item.existing;
+        if (!x) continue;
+        ids.set(key(item), x.keyframeId);
+        attempts.set(key(item), x.attempt);
+        if (x.reviewed)
+          results.set(key(item), {
+            shotId: item.shotId,
+            slot: item.slot,
+            keyframeId: x.keyframeId,
+            pass: x.pass,
+            fixDelta: x.fixDelta,
+          });
+      }
+      const toDraw = scene.items.filter((x) => !ids.has(key(x)));
+      await event(
+        toDraw.length === scene.items.length
+          ? `${scene.code}: drawing ${scene.items.length} keyframes.`
+          : `${scene.code}: resuming, ${toDraw.length} of ${scene.items.length} keyframes left to draw.`,
+        scene.sceneId,
+      );
 
       const draw = async (item: RunItem, attempt: number, fix: KeyframeResult | null) => {
         try {
@@ -129,6 +149,7 @@ export async function keyframeRunWorkflow(input: KeyframeRunInput): Promise<void
                 : null,
           });
           ids.set(key(item), id);
+          attempts.set(key(item), attempt);
         } catch (err) {
           // One keyframe that cannot be drawn goes to a person; the rest of the run continues.
           if (isBudget(err)) throw err;
@@ -140,13 +161,14 @@ export async function keyframeRunWorkflow(input: KeyframeRunInput): Promise<void
       const shots = [...new Set(scene.items.map((x) => x.shotId))];
       await Promise.all(
         shots.map(async (shotId) => {
-          for (const item of scene.items.filter((x) => x.shotId === shotId))
-            await draw(item, 1, null);
+          for (const item of toDraw.filter((x) => x.shotId === shotId)) await draw(item, 1, null);
         }),
       );
 
       await event(`${scene.code}: AI review and continuity pass.`, scene.sceneId);
-      const drawn = scene.items.flatMap((x) => (ids.has(key(x)) ? [ids.get(key(x)) ?? ""] : []));
+      const drawn = scene.items.flatMap((x) =>
+        ids.has(key(x)) && !results.has(key(x)) ? [ids.get(key(x)) ?? ""] : [],
+      );
       if (drawn.length > 0)
         for (const r of await vision.keyframeReview({
           ...ref,
@@ -157,7 +179,10 @@ export async function keyframeRunWorkflow(input: KeyframeRunInput): Promise<void
           results.set(key(r), r);
 
       // Automatic fix round (attempt 2), only when the run allows it.
-      const failing = [...results.values()].filter((r) => !r.pass);
+      // Only first attempts get the automatic fix (two attempts in total).
+      const failing = [...results.values()].filter(
+        (r) => !r.pass && (attempts.get(key(r)) ?? 1) < 2,
+      );
       if (input.retries > 0 && failing.length > 0 && !isCancelled()) {
         await event(`${scene.code}: fixing ${failing.length} keyframes.`, scene.sceneId);
         await Promise.all(

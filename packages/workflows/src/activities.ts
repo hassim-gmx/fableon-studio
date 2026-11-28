@@ -180,12 +180,23 @@ export interface RunItem {
   shotId: string;
   code: string;
   slot: "start" | "end";
+  /** On resume: the latest keyframe already made for this item, so it is not drawn again. */
+  existing?: {
+    keyframeId: string;
+    attempt: number;
+    /** Drawn and reviewed (pass says how it went); drawn but not reviewed yet otherwise. */
+    reviewed: boolean;
+    pass: boolean;
+    fixDelta: string | null;
+  } | null;
 }
 
 export interface RunScene {
   sceneId: string;
   code: string;
   items: RunItem[];
+  /** Every keyframe of the scene is already approved (a resumed run skips it and its gate). */
+  approved?: boolean;
 }
 
 export interface KeyframeResult {
@@ -239,6 +250,19 @@ export interface KeyframeActivities {
 export interface NotifyActivities {
   deliverNotifications(input: { tenantId: string; ids: string[] }): Promise<{ sent: number }>;
 }
+
+/**
+ * Retry policy for activities that touch the database, object storage or a model. Backs off to 2
+ * minutes and keeps trying for about 15 minutes, so a network or database blip (a DNS failure, a
+ * failover, a restart) pauses work instead of failing it. Model output problems are not retried
+ * here: they come back as results and count against the 2-attempt cap (ADR-0003).
+ */
+export const RESILIENT_RETRY = {
+  maximumAttempts: 12,
+  initialInterval: "5s",
+  backoffCoefficient: 2,
+  maximumInterval: "2m",
+} as const;
 
 export const NON_RETRYABLE = [
   "BudgetExceededError",

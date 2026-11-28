@@ -34,6 +34,7 @@ export function RunStep({ p }: { p: ProjectDetailDto }) {
   const q = useLatestRun(p.id);
   const cont = useRunAction(p.id, "continue");
   const cancel = useRunAction(p.id, "cancel");
+  const resume = useRunAction(p.id, "resume");
   const [view, setView] = useState<{ scene: number; index: number } | null>(null);
   const run = q.data?.run;
 
@@ -89,6 +90,16 @@ export function RunStep({ p }: { p: ProjectDetailDto }) {
               Cancel run
             </button>
           ) : null}
+          {run.status === "failed" && run.canEdit ? (
+            <button
+              className="btn primary"
+              type="button"
+              disabled={resume.isPending}
+              onClick={() => resume.mutate(run.id)}
+            >
+              {resume.isPending ? "Resuming…" : "Resume run"}
+            </button>
+          ) : null}
           {!active ? (
             <Link className="btn" href={`/projects/${p.id}/preflight`}>
               Plan another run
@@ -123,6 +134,7 @@ export function RunStep({ p }: { p: ProjectDetailDto }) {
       ) : null}
       {cont.isError ? <p className="err">{cont.error.message}</p> : null}
       {cancel.isError ? <p className="err">{cancel.error.message}</p> : null}
+      {resume.isError ? <p className="err">{resume.error.message}</p> : null}
 
       <div className="grid g4" style={{ marginBottom: 16 }}>
         <div className="stat">
