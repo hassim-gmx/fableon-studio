@@ -1,20 +1,23 @@
 import { ClerkProvider } from "@clerk/nextjs";
 import { APP_NAME } from "@storyforge/shared";
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { THEME_BOOT_SCRIPT } from "../lib/theme";
 import "./globals.css";
 
-const display = Bricolage_Grotesque({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+// Self-hosted variable fonts (see fonts/README.md): no network call at build or in the browser.
+const display = localFont({
+  src: "./fonts/BricolageGrotesque-latin.woff2",
+  weight: "500 700",
   variable: "--font-bricolage",
+  display: "swap",
 });
-const sans = Instrument_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+const sans = localFont({
+  src: "./fonts/InstrumentSans-latin.woff2",
+  weight: "400 600",
   variable: "--font-instrument",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
