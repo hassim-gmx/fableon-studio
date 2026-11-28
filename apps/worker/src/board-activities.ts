@@ -30,8 +30,15 @@ identity (faces and hair match the character references), wardrobe_props (clothe
 (matches the emotion and delivery), framing (framing, camera and angle as specified), location_time (right place and time
 of day), continuity (consistent with neighbouring panels: props, hands, screen direction, light), technical (anatomy, no
 artefacts, 16:9), story_rules (the story rules hold), clean_frame (no text, letters, speech bubbles or watermarks).
-score 0 to 100. note: one or two plain sentences for the creator. fixDelta: the smallest instruction that fixes the
-failures, or null. Panels under "Context" are neighbours shown for continuity only; do not return results for them.`;
+For each check give: verdict; issue: what exactly is wrong or missing, naming the person, object or part of the frame
+(for example "Theo's crook is missing from his right hand"), or "" when it passes; fix: the smallest instruction that
+fixes it, written so it can be sent straight to the image model (for example "Put the wooden crook in Theo's right
+hand"), or null when it passes.
+score 0 to 100. note: one or two plain sentences for the creator. fixDelta: one instruction that fixes every failed
+check, or null. suggestions: up to three short redraw instructions the creator can click, the first fixing every failed
+or warned check together, the others fixing the most important single issue or offering an alternative; [] when the
+panel passes cleanly. Plain words, no jargon, no text in the image. Panels under "Context" are neighbours shown for
+continuity only; do not return results for them.`;
 
 export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
   const { db, redis, store, gateway } = deps;
@@ -311,7 +318,7 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
         images,
         schema: boardReview,
         schemaName: "board_review",
-        maxOutputTokens: 4000,
+        maxOutputTokens: 8000,
       });
       const out: PanelResult[] = [];
       await withTenant(db, input.tenantId, async (tx) => {
@@ -330,7 +337,7 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
               verdict: d.pass ? (d.warnings.length ? "warn" : "pass") : "fail",
               score: p.score,
               checksJson: p.checks,
-              scoresJson: { reasons: d.reasons, warnings: d.warnings },
+              scoresJson: { reasons: d.reasons, warnings: d.warnings, suggestions: p.suggestions },
               note: p.note,
               fixDelta: p.fixDelta,
               model: r.usage.model,
@@ -491,6 +498,9 @@ export function createBoardActivities(deps: BoardDeps): StoryboardActivities {
             entityId: input.sceneId,
             versionId: board.id,
             decision: "approved",
+            comment: input.overridden?.length
+              ? `Approved over failed AI review: ${input.overridden.join(", ")}`
+              : null,
             actorMemberId: input.memberId,
           });
         }

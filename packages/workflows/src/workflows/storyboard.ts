@@ -29,7 +29,12 @@ export type PanelAction =
 
 /** A one-line change (optionally to one area) or a free revert, for one panel. */
 export const panelActionSignal = defineSignal<[PanelAction]>("panelAction");
-export const approveBoardSignal = defineSignal<[{ memberId: string }]>("approveBoard");
+/** `overridden`: panels the person approved although they did not pass AI review (audit trail). */
+export interface BoardApproval {
+  memberId: string;
+  overridden?: string[];
+}
+export const approveBoardSignal = defineSignal<[BoardApproval]>("approveBoard");
 
 export const boardWorkflowId = (sceneId: string): string => `board-${sceneId}`;
 
@@ -88,7 +93,7 @@ export async function sceneBoardWorkflow(input: SceneBoardInput): Promise<void> 
   const sceneId = input.sceneId;
 
   const queue: PanelAction[] = [];
-  let approval: { memberId: string } | null = null;
+  let approval: BoardApproval | null = null;
   setHandler(panelActionSignal, (a) => {
     queue.push(a);
   });
@@ -188,7 +193,8 @@ export async function sceneBoardWorkflow(input: SceneBoardInput): Promise<void> 
       await text.boardApprove({
         ...ref,
         sceneId,
-        memberId: (approval as { memberId: string } | null)?.memberId ?? "",
+        memberId: (approval as BoardApproval | null)?.memberId ?? "",
+        overridden: (approval as BoardApproval | null)?.overridden ?? [],
       });
       return;
     }

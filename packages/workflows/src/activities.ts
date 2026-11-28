@@ -159,7 +159,9 @@ export interface StoryboardActivities {
       note: string | null;
     },
   ): Promise<void>;
-  boardApprove(input: LibraryRef & { sceneId: string; memberId: string }): Promise<void>;
+  boardApprove(
+    input: LibraryRef & { sceneId: string; memberId: string; overridden?: string[] },
+  ): Promise<void>;
 }
 
 /** Error types an activity throws that must never be retried by Temporal. */

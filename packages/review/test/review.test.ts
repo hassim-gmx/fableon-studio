@@ -53,9 +53,13 @@ describe("asset pass rule", () => {
 });
 
 describe("panel pass rule", () => {
-  const checks = Object.fromEntries(
-    PANEL_CHECKS.map((c) => [c, "pass" as const]),
-  ) as PanelReview["checks"];
+  const ok = { verdict: "pass" as const, issue: "", fix: null };
+  const bad = (verdict: "warn" | "fail") => ({
+    verdict,
+    issue: "Apron is grey",
+    fix: "Make the apron brown",
+  });
+  const checks = Object.fromEntries(PANEL_CHECKS.map((c) => [c, ok])) as PanelReview["checks"];
   const panel: PanelReview = {
     shotId: "S01_SH01",
     verdict: "pass",
@@ -63,20 +67,21 @@ describe("panel pass rule", () => {
     checks,
     note: "",
     fixDelta: null,
+    suggestions: [],
   };
 
   it("passes a clean panel", () => {
     expect(panelPasses(panel, 85)).toEqual({ pass: true, reasons: [], warnings: [] });
   });
   it("fails on a hard check or a low score", () => {
-    expect(panelPasses({ ...panel, checks: { ...checks, identity: "fail" } }, 85).reasons).toEqual([
-      "Failed: identity",
-    ]);
+    expect(
+      panelPasses({ ...panel, checks: { ...checks, identity: bad("fail") } }, 85).reasons,
+    ).toEqual(["Failed: identity"]);
     expect(panelPasses({ ...panel, score: 70 }, 85).pass).toBe(false);
   });
   it("only warns on expression and continuity", () => {
     const r = panelPasses(
-      { ...panel, checks: { ...checks, expression: "fail", continuity: "warn" } },
+      { ...panel, checks: { ...checks, expression: bad("fail"), continuity: bad("warn") } },
       85,
     );
     expect(r).toEqual({ pass: true, reasons: [], warnings: ["expression", "continuity"] });

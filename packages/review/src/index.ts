@@ -88,15 +88,30 @@ export type PanelCheck = (typeof PANEL_CHECKS)[number];
 /** Hard checks fail a panel; expression and continuity only warn (doc 01, section 6b). */
 export const SOFT_CHECKS: readonly PanelCheck[] = ["expression", "continuity"];
 
+/** One check with what is wrong and how to fix it, so the creator never sees a bare "fail". */
+export const panelCheck = z.object({
+  verdict,
+  /** What exactly is wrong or missing, naming the thing in the frame. Empty when it passes. */
+  issue: z.string().max(300),
+  /** The smallest change that fixes it, phrased as an instruction. Null when it passes. */
+  fix: z.string().max(300).nullable(),
+});
+export type PanelCheckResult = z.infer<typeof panelCheck>;
+
 export const panelReview = z.object({
   shotId: z.string(),
   verdict,
   score: z.number().int().min(0).max(100),
   checks: z.object(
-    Object.fromEntries(PANEL_CHECKS.map((c) => [c, verdict])) as Record<PanelCheck, typeof verdict>,
+    Object.fromEntries(PANEL_CHECKS.map((c) => [c, panelCheck])) as Record<
+      PanelCheck,
+      typeof panelCheck
+    >,
   ),
   note: z.string().max(400),
   fixDelta: z.string().max(600).nullable(),
+  /** Up to three ready-to-use redraw instructions; the first fixes every failed or warned check. */
+  suggestions: z.array(z.string().max(240)).max(3),
 });
 export type PanelReview = z.infer<typeof panelReview>;
 
@@ -111,7 +126,7 @@ export function panelPasses(r: PanelReview, passScore = PASS_SCORE): PassDecisio
   const warnings: string[] = [];
   if (r.score < passScore) reasons.push(`Score ${r.score} is below ${passScore}`);
   for (const c of PANEL_CHECKS) {
-    const v = r.checks[c];
+    const v = r.checks[c].verdict;
     if (v === "fail" && !SOFT_CHECKS.includes(c)) reasons.push(`Failed: ${c.replace("_", " ")}`);
     else if (v !== "pass") warnings.push(c.replace("_", " "));
   }

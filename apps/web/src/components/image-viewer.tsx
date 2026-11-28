@@ -102,6 +102,8 @@ export function ImageViewer({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // A confirmation dialog opened on top of the viewer owns the keyboard.
+      if (e.target instanceof Element && e.target.closest(".modal")) return;
       const typing =
         e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
       if (e.key === "Escape") {

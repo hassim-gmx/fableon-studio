@@ -386,7 +386,8 @@ export interface PanelVersion {
     verdict: string;
     score: number;
     note: string;
-    checks: { name: string; verdict: string; note: string }[];
+    checks: { name: string; verdict: string; issue: string; fix: string | null }[];
+    suggestions: string[];
   } | null;
 }
 export interface Panel {
@@ -513,8 +514,12 @@ export const useRevertPanel = (id: string) =>
   );
 
 export const useApproveBoard = (id: string) =>
-  useBoardMutation<string>(
+  useBoardMutation<{ sceneId: string; override: boolean }>(
     id,
-    (api, sceneId) => api(`/v1/projects/${id}/scenes/${sceneId}/approve`, { method: "POST" }),
-    (scenes, sceneId) => sceneState(scenes, sceneId, "approved", null),
+    (api, v) =>
+      api(`/v1/projects/${id}/scenes/${v.sceneId}/approve`, {
+        method: "POST",
+        body: { override: v.override },
+      }),
+    (scenes, v) => sceneState(scenes, v.sceneId, "approved", null),
   );

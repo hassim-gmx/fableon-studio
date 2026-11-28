@@ -679,9 +679,18 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   app.post("/v1/projects/:projectId/scenes/:sceneId/approve", async (req, reply) => {
     const principal = await authenticate(req);
     const { projectId, sceneId } = sceneParams.parse(req.params);
+    const { override } = z.object({ override: z.boolean().default(false) }).parse(req.body ?? {});
     const result = await idempotent(req, principal, "board.approve", async () => {
-      await approveBoard(deps.db, deps.redis, await deps.temporal(), principal, projectId, sceneId);
-      return { status: 202, body: { status: "approved" } };
+      const r = await approveBoard(
+        deps.db,
+        deps.redis,
+        await deps.temporal(),
+        principal,
+        projectId,
+        sceneId,
+        { override },
+      );
+      return { status: 202, body: { status: "approved", overridden: r.overridden } };
     });
     return reply.status(result.status).send(result.body);
   });

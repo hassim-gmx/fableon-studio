@@ -29,8 +29,20 @@ export interface PanelVersionView {
     verdict: string;
     score: number;
     note: string;
-    checks: { name: string; verdict: string; note: string }[];
+    /** Failed checks first, then warnings, then passes. */
+    checks: CheckView[];
+    /** Ready-to-use redraw instructions; the first fixes every failed or warned check. */
+    suggestions: string[];
   } | null;
+}
+
+export interface CheckView {
+  name: string;
+  verdict: string;
+  /** What exactly is wrong or missing ("" when it passes or for reviews made before this field). */
+  issue: string;
+  /** The suggested change, or null. */
+  fix: string | null;
 }
 
 export interface PanelView {
@@ -71,16 +83,35 @@ export interface BoardsView {
   scenes: SceneBoardView[];
 }
 
-/** Panel reviews store checks as { needed: "pass", ... }; the screen wants an ordered list. */
-function checkList(json: unknown): { name: string; verdict: string; note: string }[] {
-  if (Array.isArray(json)) return json as { name: string; verdict: string; note: string }[];
-  if (json && typeof json === "object")
-    return Object.entries(json as Record<string, unknown>).map(([name, verdict]) => ({
-      name,
-      verdict: typeof verdict === "string" ? verdict : "warn",
-      note: "",
-    }));
-  return [];
+const ORDER: Record<string, number> = { fail: 0, warn: 1, pass: 2 };
+
+/**
+ * Panel reviews store checks as { identity: { verdict, issue, fix }, ... }. Older reviews stored a
+ * bare verdict string; both are read so history keeps working.
+ */
+export function checkList(json: unknown): CheckView[] {
+  if (!json || typeof json !== "object" || Array.isArray(json)) return [];
+  return Object.entries(json as Record<string, unknown>)
+    .map(([name, v]): CheckView => {
+      if (typeof v === "string") return { name, verdict: v, issue: "", fix: null };
+      const o = (v ?? {}) as { verdict?: unknown; issue?: unknown; fix?: unknown };
+      return {
+        name,
+        verdict: typeof o.verdict === "string" ? o.verdict : "warn",
+        issue: typeof o.issue === "string" ? o.issue : "",
+        fix: typeof o.fix === "string" && o.fix ? o.fix : null,
+      };
+    })
+    .sort((a, b) => (ORDER[a.verdict] ?? 1) - (ORDER[b.verdict] ?? 1));
+}
+
+export function suggestionList(scores: unknown, fixDelta: string | null): string[] {
+  const s = (scores as { suggestions?: unknown } | null)?.suggestions;
+  const list = Array.isArray(s)
+    ? s.filter((x): x is string => typeof x === "string" && x.trim() !== "")
+    : [];
+  if (list.length === 0 && fixDelta) list.push(fixDelta);
+  return [...new Set(list)].slice(0, 3);
 }
 
 export async function getBoards(
@@ -167,6 +198,7 @@ export async function getBoards(
                 score: r.score,
                 note: r.note,
                 checks: checkList(r.checksJson),
+                suggestions: r.verdict === "pass" ? [] : suggestionList(r.scoresJson, r.fixDelta),
               }
             : null,
         });
@@ -432,6 +464,20 @@ export async function revertPanel(
   );
 }
 
+/** Panels on the board whose current version did not pass AI review (or was never reviewed). */
+async function panelsNotPassed(db: Database, principal: Principal, sceneId: string) {
+  return withTenant(db, principal.tenantId, async (tx) => {
+    const rows = await tx
+      .select({ code: tables.shot.code, verdict: tables.review.verdict })
+      .from(tables.shot)
+      .leftJoin(tables.panelVersion, eq(tables.panelVersion.id, tables.shot.currentPanelVersionId))
+      .leftJoin(tables.review, eq(tables.review.id, tables.panelVersion.reviewId))
+      .where(eq(tables.shot.sceneId, sceneId))
+      .orderBy(asc(tables.shot.ordinal));
+    return rows.filter((r) => r.verdict !== "pass" && r.verdict !== "warn").map((r) => r.code);
+  });
+}
+
 export async function approveBoard(
   db: Database,
   redis: Redis,
@@ -439,7 +485,8 @@ export async function approveBoard(
   principal: Principal,
   projectId: string,
   sceneId: string,
-): Promise<void> {
+  opts: { override: boolean } = { override: false },
+): Promise<{ overridden: string[] }> {
   const s = await sceneForWrite(db, principal, projectId, sceneId);
   if (s.status !== "awaiting_approval" && s.status !== "needs_human")
     throw new HttpError(409, "The board is still being drawn or reviewed.");
@@ -451,6 +498,17 @@ export async function approveBoard(
       .limit(1),
   );
   if (!board[0]) throw new HttpError(409, "There is no board to approve yet.");
-  await signalBoard(temporal, sceneId, "approveBoard", { memberId: principal.memberId });
+  // Approving over failed AI checks is allowed, but only when the person confirms it.
+  const failed = await panelsNotPassed(db, principal, sceneId);
+  if (failed.length > 0 && !opts.override)
+    throw new HttpError(
+      409,
+      `${failed.join(", ")} did not pass AI review. Confirm to approve the board anyway.`,
+    );
+  await signalBoard(temporal, sceneId, "approveBoard", {
+    memberId: principal.memberId,
+    overridden: failed,
+  });
   await markScene(db, redis, principal, projectId, sceneId, "approved", null);
+  return { overridden: failed };
 }
