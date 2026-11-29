@@ -1,3 +1,4 @@
+import { ListPartsCommand, S3Client } from "@aws-sdk/client-s3";
 import { describe, expect, it } from "vitest";
 import { contentKey, MAX_PRESIGN_SECONDS, ObjectStore } from "../src/storage";
 
@@ -55,6 +56,29 @@ describe("object store", () => {
     const got = await store.get(key);
     expect(got?.length).toBe(a.length + b.length);
     expect(got?.at(-1)).toBe(2);
+    await store.delete(key);
+  });
+
+  it("uploads parts of exactly the same size except the last (Cloudflare R2 rule)", async () => {
+    const key = `test/${Date.now()}-equal-parts.bin`;
+    const MB = 1024 * 1024;
+    const up = await store.multipart(key, "application/octet-stream", 5 * MB);
+    // Uneven writes, as a ZIP stream produces them: 3 + 3 + 4 + 3 MB = 13 MB.
+    for (const [i, n] of [3, 3, 4, 3].entries()) await up.write(Buffer.alloc(n * MB, i + 1));
+    const listed = await new S3Client({
+      endpoint: process.env.TEST_S3_ENDPOINT ?? "http://localhost:9000",
+      region: "auto",
+      forcePathStyle: true,
+      credentials: {
+        accessKeyId: process.env.TEST_S3_ACCESS_KEY_ID ?? "storyforge",
+        secretAccessKey: process.env.TEST_S3_SECRET_ACCESS_KEY ?? "storyforge-dev-secret",
+      },
+    }).send(new ListPartsCommand({ Bucket: store.bucket, Key: key, UploadId: up.uploadId }));
+    expect((listed.Parts ?? []).map((p) => p.Size)).toEqual([5 * MB, 5 * MB]);
+    await up.finish();
+    const got = await store.get(key);
+    expect(got?.length).toBe(13 * MB);
+    expect(got?.at(-1)).toBe(4);
     await store.delete(key);
   });
 });

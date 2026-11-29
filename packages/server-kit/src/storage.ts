@@ -105,14 +105,16 @@ export class ObjectStore {
   }
 
   /**
-   * Stream a large object in parts (exports): bytes are buffered to `partSize` and uploaded part
-   * by part, so memory stays flat however big the file gets. Call `finish` or `abort`.
+   * Stream a large object in parts (exports): bytes are buffered and uploaded in parts of exactly
+   * `partSize` (only the last part may be smaller, as S3 and Cloudflare R2 require), so memory
+   * stays flat however big the file gets. Call `finish` or `abort`.
    */
   async multipart(
     key: string,
     contentType: string,
     partSize = 8 * 1024 * 1024,
   ): Promise<{
+    uploadId: string;
     write: (chunk: Buffer) => Promise<void>;
     finish: () => Promise<void>;
     abort: () => Promise<void>;
@@ -125,11 +127,7 @@ export class ObjectStore {
     const parts: { ETag: string; PartNumber: number }[] = [];
     let pending: Buffer[] = [];
     let pendingSize = 0;
-    const flush = async () => {
-      if (pendingSize === 0) return;
-      const body = Buffer.concat(pending);
-      pending = [];
-      pendingSize = 0;
+    const upload = async (body: Buffer) => {
       const PartNumber = parts.length + 1;
       const res = await this.s3.send(
         new UploadPartCommand({
@@ -143,13 +141,23 @@ export class ObjectStore {
       parts.push({ ETag: res.ETag ?? "", PartNumber });
     };
     return {
+      uploadId,
       write: async (chunk) => {
         pending.push(chunk);
         pendingSize += chunk.length;
-        if (pendingSize >= partSize) await flush();
+        // Cut parts of exactly partSize; whatever is left waits for the next write.
+        while (pendingSize >= partSize) {
+          const all = Buffer.concat(pending);
+          await upload(all.subarray(0, partSize));
+          const rest = all.subarray(partSize);
+          pending = rest.length ? [rest] : [];
+          pendingSize = rest.length;
+        }
       },
       finish: async () => {
-        await flush();
+        if (pendingSize > 0 || parts.length === 0) await upload(Buffer.concat(pending));
+        pending = [];
+        pendingSize = 0;
         await this.s3.send(
           new CompleteMultipartUploadCommand({
             Bucket: this.bucket,
