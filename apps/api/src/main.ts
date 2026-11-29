@@ -6,6 +6,7 @@ import { Client, Connection } from "@temporalio/client";
 import { buildApp } from "./app";
 import { clerkAuthenticator, devAuthenticator } from "./auth";
 import { clerkLookup, Directory } from "./services/directory";
+import { corsOrigins } from "./cors";
 
 loadRootEnv();
 const env = parseEnv("api", apiEnvSchema, process.env);
@@ -63,7 +64,7 @@ const app = await buildApp({
   queuePrefix: env.TEMPORAL_TASK_QUEUE_PREFIX,
   maxAttempts: 2,
   libraryLockQuality: env.LIBRARY_LOCK_QUALITY,
-  corsOrigins: [env.WEB_APP_URL],
+  corsOrigins: corsOrigins(env.WEB_APP_URL, env.CORS_EXTRA_ORIGINS),
   webAppUrl: env.WEB_APP_URL,
   allowHttpWebhooks: env.APP_ENV === "development",
   logLevel: env.LOG_LEVEL,

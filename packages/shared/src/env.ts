@@ -97,6 +97,8 @@ export const apiEnvSchema = z
     API_PORT: required(z.coerce.number().int().min(1).max(65535)).default(4000),
     API_PUBLIC_URL: required(url),
     WEB_APP_URL: required(url),
+    /** More web origins allowed to call the API (comma-separated), e.g. an old URL kept working. */
+    CORS_EXTRA_ORIGINS: optional(str),
     CLERK_SECRET_KEY: optional(str),
     AUTH_MODE: required(z.enum(["clerk", "dev"])).default("clerk"),
     /** Signing secret for Clerk webhooks (whsec_...). */

@@ -11,7 +11,7 @@ Due Sunday 29 Nov 2026, 9 PM IST. What the brief asks for, and where it is.
 
 Links to fill in before submitting:
 
-- Live product: https://storyforge-studio-lemon.vercel.app (sign in with Google or email)
+- Live product: https://fableon-studio.vercel.app (sign in with Google or email)
 - Repository: https://github.com/hassim-gmx/storyforge (default branch must contain the final work)
 - Demo video:
 - Outputs ZIP:

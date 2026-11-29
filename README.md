@@ -2,7 +2,7 @@
 
 **From Vision to Every Frame.**
 
-**Live app: https://storyforge-studio-lemon.vercel.app**
+**Live app: https://fableon-studio.vercel.app**
 
 FABLEON turns an approved Shot Planner (a PDF listing every scene, shot, character, line and
 emotion) into an on-model reference library, one storyboard per scene and a final keyframe per
@@ -18,7 +18,7 @@ approved, and anything that costs money shows its price on the button first.
 
 ### 1. Sign in
 
-1. Open the [live app](https://storyforge-studio-lemon.vercel.app) and sign in with Google,
+1. Open the [live app](https://fableon-studio.vercel.app) and sign in with Google,
    Microsoft or your email.
 2. Pick your organisation (your studio), or create one. Everyone in the organisation can see its
    projects.
@@ -200,7 +200,7 @@ runtime role a login (ADR-0002): `STORYFORGE_APP_DB_PASSWORD=<from vault> pnpm d
 
 | Part            | Where                                                         | Image                               |
 | --------------- | ------------------------------------------------------------- | ----------------------------------- |
-| Web             | Vercel, https://storyforge-studio-lemon.vercel.app            | Vercel builds `apps/web`            |
+| Web             | Vercel, https://fableon-studio.vercel.app                     | Vercel builds `apps/web`            |
 | API and worker  | Railway (one container on the free plan)                      | `infra/railway/backend/Dockerfile`  |
 | Temporal        | Railway, private network only                                 | `infra/railway/temporal/Dockerfile` |
 | Image storage   | Cloudflare R2 (bucket `fableon-images`, CORS for the web app) | `pnpm storage:check` verifies it    |

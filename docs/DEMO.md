@@ -3,7 +3,7 @@
 What the video shows (the brief's ask): a person using FABLEON from input to output on the sample
 planner, "The Boy Who Cried Wolf". About 390 words of voiceover, so there is room to breathe.
 
-Record on the live product, https://storyforge-studio-lemon.vercel.app. If it is down or slow,
+Record on the live product, https://fableon-studio.vercel.app. If it is down or slow,
 record the same steps on the local stack (`pnpm dev`, http://localhost:3000); the screens are the
 same.
 
