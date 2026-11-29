@@ -76,13 +76,13 @@ runtime role a login (ADR-0002): `STORYFORGE_APP_DB_PASSWORD=<from vault> pnpm d
 
 ## Live deploy
 
-| Part            | Where                                              | Image                               |
-| --------------- | -------------------------------------------------- | ----------------------------------- |
-| Web             | Vercel, https://storyforge-studio-lemon.vercel.app | Vercel builds `apps/web`            |
-| API and worker  | Railway (one container on the free plan)           | `infra/railway/backend/Dockerfile`  |
-| Temporal        | Railway, private network only                      | `infra/railway/temporal/Dockerfile` |
-| Image storage   | Railway, volume at /data                           | `infra/railway/storage/Dockerfile`  |
-| Postgres, Redis | Railway, Upstash                                   | managed                             |
+| Part            | Where                                                         | Image                               |
+| --------------- | ------------------------------------------------------------- | ----------------------------------- |
+| Web             | Vercel, https://storyforge-studio-lemon.vercel.app            | Vercel builds `apps/web`            |
+| API and worker  | Railway (one container on the free plan)                      | `infra/railway/backend/Dockerfile`  |
+| Temporal        | Railway, private network only                                 | `infra/railway/temporal/Dockerfile` |
+| Image storage   | Cloudflare R2 (bucket `fableon-images`, CORS for the web app) | `pnpm storage:check` verifies it    |
+| Postgres, Redis | Railway, Upstash                                              | managed                             |
 
 Deploy: `railway up --service api` from the repo root (API and worker),
 `railway up infra/railway/<name> --path-as-root --service <name>` for Temporal and storage, and

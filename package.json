@@ -28,7 +28,8 @@
     "usage:xlsx": "tsx scripts/usage-xlsx.ts",
     "db:restore-drill": "tsx scripts/restore-drill.ts",
     "verify:redraw": "tsx scripts/verify-redraw.ts",
-    "storage:migrate": "pnpm --filter @storyforge/server-kit exec tsx scripts/storage-migrate.ts"
+    "storage:migrate": "pnpm --filter @storyforge/server-kit exec tsx scripts/storage-migrate.ts",
+    "storage:check": "pnpm --filter @storyforge/server-kit exec tsx scripts/storage-check.ts"
   },
   "devDependencies": {
     "@commitlint/cli": "19.8.1",
