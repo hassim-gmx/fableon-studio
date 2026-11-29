@@ -9,3 +9,5 @@ backups
 infra/.data
 docs/brief
 *.xlsx
+# Source brand kit: only the files the app needs are copied into apps/web.
+fableon-brand-kit

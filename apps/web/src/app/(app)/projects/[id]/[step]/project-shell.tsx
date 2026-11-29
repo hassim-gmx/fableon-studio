@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AvatarStack } from "../../../../../components/avatar";
+import { FableonLogo } from "../../../../../components/brand/fableon-logo";
 import { NotificationBell } from "../../../../../components/bell";
 import { CommentsDrawer } from "../../../../../components/comments";
 import { ThemeButton } from "../../../../../components/theme-button";
@@ -61,6 +62,9 @@ export function ProjectShell({ id, step }: { id: string; step: ProjectStep | "se
   return (
     <div className="app">
       <nav className="rail" aria-label="Pipeline steps">
+        <div className="rail-brand">
+          <FableonLogo variant="mark" theme="dark" height={28} loading="eager" />
+        </div>
         <Link className="back" href="/home">
           <ChevronLeft size={14} aria-hidden />
           <span>All projects</span>
