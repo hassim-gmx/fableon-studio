@@ -49,3 +49,5 @@ backups/
 # Vercel CLI link (per machine)
 .vercel
 .env*
+# Source brand kit: only the files the app needs are copied into apps/web.
+fableon-brand-kit/

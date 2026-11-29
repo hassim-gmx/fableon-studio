@@ -412,15 +412,6 @@ body {
     place-items: center;
     padding: 32px;
   }
-  .brandmark {
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
-    background: var(--mustard);
-    display: grid;
-    place-items: center;
-    flex: none;
-  }
 
   /* org home */
   .orgbar {
@@ -2279,5 +2270,53 @@ body {
   .pcard:hover .cover img,
   .pcard:hover .cover .frame:nth-child(2) {
     transform: none;
+  }
+}
+
+/* Fableon logo (components/brand/fableon-logo.tsx). theme="auto" renders the on-light and the
+   on-dark file; the active theme shows one. Never recoloured with filters. */
+.fableon-logo {
+  display: block;
+  flex: none;
+}
+.fableon-logo.for-dark {
+  display: none;
+}
+:root[data-theme="dark"] .fableon-logo.for-dark {
+  display: block;
+}
+:root[data-theme="dark"] .fableon-logo.for-light {
+  display: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .fableon-logo.for-dark {
+    display: block;
+  }
+  :root:not([data-theme="light"]) .fableon-logo.for-light {
+    display: none;
+  }
+}
+.orgbar-brand {
+  display: flex;
+  align-items: center;
+  margin-right: 4px;
+}
+.orgbar-brand .brand-narrow {
+  display: none;
+}
+.rail-brand {
+  padding: 2px 8px 0;
+}
+@media (max-width: 600px) {
+  .orgbar-brand .brand-wide {
+    display: none;
+  }
+  .orgbar-brand .brand-narrow {
+    display: block;
+  }
+}
+@media (max-width: 860px) {
+  .rail-brand {
+    padding: 0;
   }
 }

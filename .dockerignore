@@ -12,3 +12,6 @@ infra/.data
 spike-output
 *.log
 .DS_Store
+
+# Source brand kit: only the files the app needs are copied into apps/web.
+fableon-brand-kit
