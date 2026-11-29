@@ -3,7 +3,8 @@
  * pnpm storage:migrate: copy every object from the current image storage to a new S3-compatible
  * bucket (Cloudflare R2), set the bucket's CORS for browser uploads, and verify counts and bytes.
  *
- * Source = the R2_* values in the root .env file (the storage the app uses today).
+ * Source = R2_SOURCE_ENDPOINT / _BUCKET / _ACCESS_KEY_ID / _SECRET_ACCESS_KEY when set, else the
+ * R2_* values in the root .env file. The script prints which store it reads, by host and bucket.
  * Target = R2_TARGET_* in the environment, normally injected by `railway run --service api` so
  * no key is ever typed, printed or logged. Idempotent: objects already copied (same size) are
  * skipped, so it can run again to pick up anything written in between.
@@ -49,14 +50,21 @@ const need = (v: string | undefined, name: string): string => {
   if (!v) throw new Error(`${name} is not set`);
   return v;
 };
+// The source must be named on purpose: the local .env usually points at the local dev storage,
+// not at the hosted one, and copying the wrong store looks like success.
+const fromEnv = Boolean(process.env.R2_SOURCE_ENDPOINT);
+const src = (name: string) => (fromEnv ? process.env[`R2_SOURCE_${name}`] : env[`R2_${name}`]);
 const source = {
   s3: client(
-    need(env.R2_ENDPOINT, ".env R2_ENDPOINT"),
-    need(env.R2_ACCESS_KEY_ID, ".env R2_ACCESS_KEY_ID"),
-    need(env.R2_SECRET_ACCESS_KEY, ".env R2_SECRET_ACCESS_KEY"),
+    need(src("ENDPOINT"), "source ENDPOINT"),
+    need(src("ACCESS_KEY_ID"), "source ACCESS_KEY_ID"),
+    need(src("SECRET_ACCESS_KEY"), "source SECRET_ACCESS_KEY"),
   ),
-  bucket: need(env.R2_BUCKET, ".env R2_BUCKET"),
+  bucket: need(src("BUCKET"), "source BUCKET"),
 };
+console.log(
+  `Source: ${fromEnv ? "R2_SOURCE_* variables" : "the local .env"}, bucket ${source.bucket} at ${new URL(need(src("ENDPOINT"), "source ENDPOINT")).host}.`,
+);
 const target = {
   s3: client(
     need(process.env.R2_TARGET_ENDPOINT, "R2_TARGET_ENDPOINT"),
@@ -65,7 +73,7 @@ const target = {
   ),
   bucket: need(process.env.R2_TARGET_BUCKET, "R2_TARGET_BUCKET"),
 };
-if (process.env.R2_TARGET_ENDPOINT === env.R2_ENDPOINT && target.bucket === source.bucket)
+if (process.env.R2_TARGET_ENDPOINT === src("ENDPOINT") && target.bucket === source.bucket)
   throw new Error("Source and target are the same bucket");
 
 async function list(s3: S3Client, bucket: string) {
@@ -86,7 +94,7 @@ const mb = (b: number) => `${(b / 1e6).toFixed(1)} MB`;
 async function main() {
   const objects = await list(source.s3, source.bucket);
   const total = objects.reduce((n, o) => n + o.size, 0);
-  console.log(`Source: ${objects.length} objects, ${mb(total)}.`);
+  console.log(`Found ${objects.length} objects, ${mb(total)}.`);
   if (dry) return;
 
   // Browsers upload planners straight to storage and load images from it.
