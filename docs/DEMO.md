@@ -25,6 +25,9 @@ same.
 2. Have `docs/brief/Shot-Planner_The-Boy-Who-Cried-Wolf.pdf` on the Desktop for the upload.
 3. Spend for the take: reading the planner (about $0.08) and one keyframe area redraw (about $0.08).
 
+- Settings: open the finished project's **Settings** once and check the cost cap shows (set one if
+  it says "No cap", for example $20), so shot 6 has a spend bar to show.
+
 **Screen**
 
 - Browser window at 1440 x 900, zoom 100%, light theme (moon button, top right).
@@ -48,8 +51,8 @@ Do not narrate the mouse ("now I click"); say what the product does.
 | 3 | 0:30 to 0:40 | Click **Plan and Bible**. Open Theo's character file, then one shot file. Hover the Approve button without clicking. | "The plan becomes the Production Bible: small, versioned files for every character, place and shot. Every prompt is built from these, and every review is graded against them." |
 | 4 | 0:40 to 0:58 | Switch to the finished project. **Library**: scroll Style, Characters, Expression sheets, Environments. Click Ben's image to open it full size; show the AI review. Close. | "Here's the same story, further along. The style frame came first, then the characters, the faces the story needs, and each place at each time of day. Every image is reviewed, fixed once if it fails, and approved by a person." |
 | 5 | 0:58 to 1:35 | **Storyboards**, scene S01. Let the board sit for a second. Open S01_SH04. In AI review, open a failed check to show "What is wrong" and "Suggested change"; hover the **Fix all** chip. Click the **Details** tab and rest on the emotion strength. Close the editor and open **What the AI has learned** for two seconds. | "One board per scene, with captions laid out in code. Open any panel and the review says exactly what is wrong and how to fix it. Fix all fixes every problem in one redraw: a wrong camera is drawn again, a small detail is patched in place. The strength of each emotion comes from the planner's own words: Theo is only pretending to panic, so it stays a playful three out of five. And every correction is remembered, so later shots avoid the same mistake." |
-| 6 | 1:35 to 1:50 | **Keyframe run**: show the summary row (keyframes, cost) and Scene by scene selected. Then **Run monitor**: the finished run, per-scene progress and thumbnails, the activity feed. | "Once the boards are approved, the keyframe run shows the cost and time before anything is drawn. It runs scene by scene, pausing for approval at each gate, and it keeps going if you close the tab." |
-| 7 | 1:50 to 2:20 | **Review keyframes**: open the keyframe you noted. Click **Compare** to show panel against keyframe. Back to AI review. Pick the dashed-box tool, drag around the flaw, type the change, click **Redraw area**. *Pause.* (Cut the wait, about 40 s.) Show the new version: only the box changed. | "Each keyframe is checked against its approved panel. If one detail is off, I drag a box around it and describe the change. Only that patch is redrawn, for about eight cents, every pixel outside the box stays as it was, and the change is remembered for this shot." |
+| 6 | 1:35 to 1:52 | **Settings** (rail, below the steps): rest on Budget for two seconds (spend bar and cost cap). Then **Keyframe run**: the summary row (keyframes, cost). Then **Run monitor**: the finished run and the activity feed. | "Every project has a cost cap in Settings. The keyframe run shows the cost and time before anything is drawn, runs scene by scene with a gate at each, and keeps going if you close the tab." |
+| 7 | 1:52 to 2:20 | **Review keyframes**: open the keyframe you noted. Click **Compare** to show panel against keyframe. Back to AI review. Pick the dashed-box tool, drag around the flaw, type the change, click **Redraw area**. *Pause.* (Cut the wait, about 40 s.) Show the new version: only the box changed. | "Each keyframe is checked against its approved panel. If one detail is off, I drag a box around it and describe the change. Only that patch is redrawn, for about eight cents, every pixel outside the box stays as it was, and the change is remembered for this shot." |
 | 8 | 2:20 to 2:36 | **Animatic**: choose S03, press Play for about 6 seconds with subtitles on. Click **Comment at this moment**, type "Hold this beat a little longer", Comment. A dot appears on the timeline. | "The animatic plays the keyframes at the planner's timing, with subtitles for each scene. Anyone can comment at a moment, and the whole team sees it on the timeline." |
 | 9 | 2:36 to 2:58 | **Export**: the four figures and the cost-per-shot table. Then cut to Finder with the unzipped folder: library, storyboards, keyframes, subtitles, usage-log.csv. | "The export matches the brief's folders, with the usage log and the cost of every shot. The whole sample cost about nine dollars in model calls, under fifty cents per approved keyframe, and every call is logged." |
 
@@ -80,7 +83,8 @@ shot 6 (skip the pre-flight). Keep shot 5 whole: it shows the newest features.
 
 1. Tell me, so the take's spend (about $0.16) goes into `docs/SPEND.md` and the usage sheet.
 2. Upload the video and paste its link into `docs/SUBMISSION.md`.
-3. Delete the "Wolf demo" project if you don't want it in the judges' view.
+3. Delete the "Wolf demo" project if you don't want it in the judges' view: **Settings** > **Delete
+   project**, type its name, delete. It is refused while the planner is still being read.
 
 ## Numbers to quote
 
