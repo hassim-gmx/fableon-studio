@@ -245,7 +245,8 @@ The sample is the brief's planner, `docs/brief/Shot-Planner_The-Boy-Who-Cried-Wo
    draw and approve the library, the storyboards and the keyframe run, then **Build the export**
    and **Download ZIP**.
 
-A full run of the sample costs about $9 in model calls (19 keyframes). To check the pipeline on
+A full run of the sample costs about $6 in model calls ($5.85 for 19 approved keyframes in the
+latest run). To check the pipeline on
 the sample without any model calls, run `pnpm eval`: it reads the sample planner and checks the
 counts, prompts, review rules, boards, subtitles and cost report offline.
 

@@ -54,7 +54,7 @@ Do not narrate the mouse ("now I click"); say what the product does.
 | 6 | 1:35 to 1:52 | **Settings** (rail, below the steps): rest on Budget for two seconds (spend bar and cost cap). Then **Keyframe run**: the summary row (keyframes, cost). Then **Run monitor**: the finished run and the activity feed. | "Every project has a cost cap in Settings. The keyframe run shows the cost and time before anything is drawn, runs scene by scene with a gate at each, and keeps going if you close the tab." |
 | 7 | 1:52 to 2:20 | **Review keyframes**: open the keyframe you noted. Click **Compare** to show panel against keyframe. Back to AI review. Pick the dashed-box tool, drag around the flaw, type the change, click **Redraw area**. *Pause.* (Cut the wait, about 40 s.) Show the new version: only the box changed. | "Each keyframe is checked against its approved panel. If one detail is off, I drag a box around it and describe the change. Only that patch is redrawn, for about eight cents, every pixel outside the box stays as it was, and the change is remembered for this shot." |
 | 8 | 2:20 to 2:36 | **Animatic**: choose S03, press Play for about 6 seconds with subtitles on. Click **Comment at this moment**, type "Hold this beat a little longer", Comment. A dot appears on the timeline. | "The animatic plays the keyframes at the planner's timing, with subtitles for each scene. Anyone can comment at a moment, and the whole team sees it on the timeline." |
-| 9 | 2:36 to 2:58 | **Export**: the four figures and the cost-per-shot table. Then cut to Finder with the unzipped folder: library, storyboards, keyframes, subtitles, usage-log.csv. | "The export matches the brief's folders, with the usage log and the cost of every shot. The whole sample cost about nine dollars in model calls, under fifty cents per approved keyframe, and every call is logged." |
+| 9 | 2:36 to 2:58 | **Export**: the four figures and the cost-per-shot table. Then cut to Finder with the unzipped folder: library, storyboards, keyframes, subtitles, usage-log.csv. | "The export matches the brief's folders, with the usage log and the cost of every shot. The whole sample cost under six dollars in model calls, about thirty cents per approved keyframe, and every call is logged." |
 
 Total: about 2:58 with the two waits cut. If you run long, shorten shot 4 (skip opening Ben) and
 shot 6 (skip the pre-flight). Keep shot 5 whole: it shows the newest features.
@@ -88,9 +88,9 @@ shot 6 (skip the pre-flight). Keep shot 5 whole: it shows the newest features.
 
 ## Numbers to quote
 
-Sample project as of 29 Nov 2026: $8.97 in model calls for the project (248 logged calls, including
-$0.47 of redraw testing); about $0.47 per approved keyframe including the library, boards and every
-retry; 19 keyframes (17 shots plus 2 end frames for moving shots); 47% of panels and 74% of keyframes
-right first time. Redraws after the Fix all change, on 5 real failed panels: problems repeated after
+Latest sample run, 29 Nov 2026: $5.85 in model calls (168 logged calls); about $0.31 per approved
+keyframe including the library, boards and every retry; 19 of 19 keyframes approved (17 shots plus 2
+end frames for moving shots); right first time: 86% of library references, 76% of panels and 89% of
+keyframes; 43 minutes from PDF to the last approved keyframe. Redraws after the Fix all change, on 5 real failed panels: problems repeated after
 a redraw fell from 5 to 1, and passes after one redraw rose from 2 to 3. Read the final cost figures
 off the Export screen after rebuilding the export.

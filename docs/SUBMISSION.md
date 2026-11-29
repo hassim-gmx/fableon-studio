@@ -36,11 +36,16 @@ Links to fill in before submitting:
 
 ## Results on the sample
 
-- 3 scenes, 17 shots, 73 s; 34 library references; 3 boards; 19 keyframes (2 end frames).
-- Model spend for the project: $8.50 in 238 logged calls; $0.447 per approved keyframe with the
-  library, boards and every retry included. Whole budget used, including the spike and smoke
-  tests: $8.65 of $50 (`docs/SPEND.md`).
-- 47% of panels and 74% of keyframes right first time; 100% of keyframes passed review in the end.
+Latest end-to-end run of the sample planner (29 Nov 2026):
+
+- 3 scenes, 17 shots, 73 s; 35 library references, 3 boards and 19 keyframes (2 end frames), all
+  approved; export of 69 files.
+- Model spend for the run: $5.85 in 168 logged calls (94 images); about $0.31 per approved keyframe
+  with the library, boards and every retry included.
+- Right first time: 86% of library references (30 of 35), 76% of panels (13 of 17), 89% of
+  keyframes (17 of 19). The rest were fixed by 5 library fixes, 4 panel redraws and 2 keyframe
+  redraws.
+- 43 minutes from uploading the PDF to the last approved keyframe, including review time.
 
 ## Before submitting
 
