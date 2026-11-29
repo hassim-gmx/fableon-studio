@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAME } from "@storyforge/shared";
 import * as Dialog from "@radix-ui/react-dialog";
 import { MAX_PLANNER_BYTES } from "@storyforge/shared";
 import { X } from "lucide-react";
@@ -91,7 +92,7 @@ export function NewProjectDialog({
               </Dialog.Close>
             </div>
             <p id="np-desc" className="small muted">
-              A project starts with an approved Shot Planner. StoryForge reads it and builds the
+              A project starts with an approved Shot Planner. {APP_NAME} reads it and builds the
               plan for your review.
             </p>
 

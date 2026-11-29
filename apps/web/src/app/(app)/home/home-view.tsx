@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAME } from "@storyforge/shared";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useDeferredValue, useState } from "react";
@@ -150,7 +151,7 @@ export function HomeView() {
                     <li key={a.id}>
                       {a.actor ? <Avatar id={a.actor.id} name={a.actor.displayName} /> : <span />}
                       <span>
-                        <b>{a.actor?.displayName.split(" ")[0] ?? "StoryForge"}</b> {a.text}
+                        <b>{a.actor?.displayName.split(" ")[0] ?? APP_NAME}</b> {a.text}
                         <br />
                         <span className="tiny muted">
                           {a.projectName ? `${a.projectName}, ` : ""}

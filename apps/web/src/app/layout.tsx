@@ -1,5 +1,5 @@
 import { ClerkProvider } from "@clerk/nextjs";
-import { APP_NAME } from "@storyforge/shared";
+import { APP_NAME, APP_TAGLINE } from "@storyforge/shared";
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
@@ -22,7 +22,7 @@ const sans = localFont({
 
 export const metadata: Metadata = {
   title: APP_NAME,
-  description: "Turn an approved shot planner into on-model storyboards and keyframes.",
+  description: `${APP_TAGLINE} Turn an approved shot planner into on-model storyboards and keyframes.`,
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

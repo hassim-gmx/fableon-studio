@@ -190,7 +190,7 @@ function imagePdf(pixels: Buffer, w: number, h: number, title: string): Buffer {
     push("\nendstream");
   });
   obj(5, () => push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
-  obj(6, () => push(`<< /Title (${safeTitle}) /Producer (StoryForge) >>`));
+  obj(6, () => push(`<< /Title (${safeTitle}) /Producer (FABLEON) >>`));
   const xref = size;
   push(`xref\n0 7\n0000000000 65535 f \n`);
   for (let i = 1; i <= 6; i++) push(`${String(offsets[i] ?? 0).padStart(10, "0")} 00000 n \n`);

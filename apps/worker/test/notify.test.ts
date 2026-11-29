@@ -14,7 +14,7 @@ describe("notification email", () => {
     expect(m.html).not.toContain("<wolf>");
     expect(m.html).toContain('href="https://app.example/projects/p/boards?shot=s&amp;thread=t"');
     expect(m.text).toContain(
-      "Open in StoryForge: https://app.example/projects/p/boards?shot=s&thread=t",
+      "Open in FABLEON: https://app.example/projects/p/boards?shot=s&thread=t",
     );
   });
 });

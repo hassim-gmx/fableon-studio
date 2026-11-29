@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAME } from "@storyforge/shared";
 import type { ProjectDetailDto } from "@storyforge/shared";
 import { MAX_PLANNER_BYTES } from "@storyforge/shared";
 import Link from "next/link";
@@ -49,7 +50,7 @@ function PlannerUpload({ projectId, label }: { projectId: string; label: string 
   );
 }
 
-/** Import (mockup step 1): the uploaded planner and what StoryForge found in it. */
+/** Import (mockup step 1): the uploaded planner and what FABLEON found in it. */
 export function ImportStep({ p }: { p: ProjectDetailDto }) {
   const plan = usePlan(p.id, p.planner !== null);
   const retry = usePlanAction(p.id, "retry");
@@ -63,7 +64,7 @@ export function ImportStep({ p }: { p: ProjectDetailDto }) {
         <div>
           <h1>Start from your Shot Planner</h1>
           <p>
-            StoryForge reads every character, location and shot, then writes the Production Bible
+            {APP_NAME} reads every character, location and shot, then writes the Production Bible
             that every image is built from and checked against.
           </p>
         </div>

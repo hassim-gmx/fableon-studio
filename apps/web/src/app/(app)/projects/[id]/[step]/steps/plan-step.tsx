@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAME } from "@storyforge/shared";
 import type { ProjectDetailDto } from "@storyforge/shared";
 import { useState } from "react";
 import { usePlan, usePlanAction, useEditBible, type PlanView } from "../../../../../../lib/queries";
@@ -81,7 +82,7 @@ export function PlanStep({ p }: { p: ProjectDetailDto }) {
         <div>
           <h1>Plan and Production Bible</h1>
           <p>
-            Check what StoryForge understood. Everything is editable, and nothing is drawn until you
+            Check what {APP_NAME} understood. Everything is editable, and nothing is drawn until you
             approve it.
           </p>
         </div>

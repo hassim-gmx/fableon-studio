@@ -1,3 +1,4 @@
+import { APP_NAME } from "@storyforge/shared";
 import {
   emotionIntensity,
   keyframePrompt,
@@ -907,7 +908,7 @@ export function createRunActivities(deps: RunDeps): KeyframeActivities {
                   event,
                   projectId: input.projectId,
                   projectName: project?.name ?? "",
-                  actorName: "StoryForge",
+                  actorName: APP_NAME,
                   title: titles[input.notice],
                   body: input.text,
                   link,

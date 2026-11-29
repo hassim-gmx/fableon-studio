@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAME } from "@storyforge/shared";
 import type { ProjectDetailDto } from "@storyforge/shared";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -104,7 +105,7 @@ export function PreflightStep({ p }: { p: ProjectDetailDto }) {
           <h1>Keyframe run</h1>
           <p>
             Every keyframe is drawn from its approved storyboard panel, reviewed by AI, and fixed
-            automatically where it can be. You can close StoryForge; the team is notified as things
+            automatically where it can be. You can close {APP_NAME}; the team is notified as things
             finish.
           </p>
         </div>

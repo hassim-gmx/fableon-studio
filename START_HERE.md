@@ -1,4 +1,4 @@
-# Start here: StoryForge kickoff pack
+# Start here: FABLEON kickoff pack
 
 ## 1. Put the pack in your repo
 Unzip into the root of an empty Git repository. You should have:
@@ -18,9 +18,9 @@ Open each doc, download as Markdown, and save with these exact names:
 
 | Doc | Save as |
 | --- | --- |
-| StoryForge: Track 02 Build Plan & Architecture | `docs/01-plan-architecture.md` |
-| StoryForge: Production Stack, DevOps & Hosting | `docs/02-production-stack.md` |
-| StoryForge: Accounts, API Keys & Env Setup Guide | `docs/03-accounts-env-setup.md` |
+| FABLEON: Track 02 Build Plan & Architecture | `docs/01-plan-architecture.md` |
+| FABLEON: Production Stack, DevOps & Hosting | `docs/02-production-stack.md` |
+| FABLEON: Accounts, API Keys & Env Setup Guide | `docs/03-accounts-env-setup.md` |
 
 ## 3. Before the first session
 - Create the accounts in `docs/03-accounts-env-setup.md` (at least the Must rows in the tracker).

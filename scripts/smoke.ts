@@ -53,7 +53,7 @@ const db = createDb(env.DATABASE_URL, { max: 2, applicationName: "storyforge-smo
 const redis = createRedis(env.REDIS_URL);
 let temporal: Client | null = null;
 
-console.log(`StoryForge smoke test (${env.APP_ENV})\n`);
+console.log(`FABLEON smoke test (${env.APP_ENV})\n`);
 
 await check("Postgres migrations", async () => {
   const owner = process.env.DATABASE_URL_UNPOOLED;
@@ -201,7 +201,7 @@ await check("Slack webhook", async () => {
   const res = await fetch(env.SLACK_WEBHOOK_URL, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ text: "StoryForge smoke test" }),
+    body: JSON.stringify({ text: "FABLEON smoke test" }),
     signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`Slack returned ${res.status}`);
@@ -218,7 +218,7 @@ await check("Resend email", async () => {
     body: JSON.stringify({
       from: env.EMAIL_FROM ?? "onboarding@resend.dev",
       to,
-      subject: "StoryForge smoke test",
+      subject: "FABLEON smoke test",
       text: "ok",
     }),
     signal: AbortSignal.timeout(10_000),

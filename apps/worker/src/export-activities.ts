@@ -1,3 +1,4 @@
+import { APP_NAME } from "@storyforge/shared";
 import { createHash, createHmac } from "node:crypto";
 import type { ShotFile } from "@storyforge/bible";
 import { reviewNotesPdf, ZipWriter } from "@storyforge/compose";
@@ -179,7 +180,7 @@ export function createExportActivities(deps: ExportDeps): ExportActivities {
       const film = d.bible.get("film") as { title?: string; runtimeSeconds?: number } | undefined;
       const title = film?.title ?? d.project.name;
       const base = `tenants/${ref.tenantId}/exports/${ref.exportId}`;
-      const zipKey = `${base}/${slugify(title)}-storyforge.zip`;
+      const zipKey = `${base}/${slugify(title)}-fableon.zip`;
       const upload = await store.multipart(zipKey, "application/zip");
       const hash = createHash("sha256");
       const zip = new ZipWriter(async (chunk) => {
@@ -417,7 +418,7 @@ export function createExportActivities(deps: ExportDeps): ExportActivities {
           "README.txt",
           Buffer.from(
             [
-              `${title}: StoryForge export`,
+              `${title}: ${APP_NAME} export`,
               "",
               "library/      approved references (characters, locations, plus expressions, environments, props, style)",
               "storyboards/  one board per scene with its AI review notes (PDF)",
@@ -516,7 +517,7 @@ export function createExportActivities(deps: ExportDeps): ExportActivities {
               event: "export_ready",
               projectId: input.projectId,
               projectName: project?.name ?? "",
-              actorName: "StoryForge",
+              actorName: APP_NAME,
               title: "Your export is ready",
               body: row.statusNote ?? "Download the ZIP or send it to the voice and video tracks.",
               link,
@@ -599,7 +600,7 @@ export function createExportActivities(deps: ExportDeps): ExportActivities {
           id: row.id,
           sha256: row.sha256,
           size_bytes: row.sizeBytes,
-          zip_url: await store.presignGet(row.objectKey, 900, "storyforge-export.zip"),
+          zip_url: await store.presignGet(row.objectKey, 900, "fableon-export.zip"),
           expires_in_s: 900,
         },
         manifest,

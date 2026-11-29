@@ -1,4 +1,4 @@
-import { APP_NAME } from "@storyforge/shared";
+import { APP_NAME, APP_TAGLINE } from "@storyforge/shared";
 import type { ReactNode } from "react";
 
 /** Mockup sign-in layout: illustration and promise on the left, the form on the right. */
@@ -28,7 +28,7 @@ export function AuthFrame({ children }: { children: ReactNode }) {
           </span>
         </div>
         <div className="stack" style={{ gap: 14 }}>
-          <h1>Plan by day. Frames by morning.</h1>
+          <h1>{APP_TAGLINE}</h1>
           <p style={{ maxWidth: "44ch", opacity: 0.9 }}>
             Turn an approved shot planner into on-model storyboards and keyframes, reviewed by AI
             and by your team.

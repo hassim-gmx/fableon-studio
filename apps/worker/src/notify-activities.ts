@@ -1,3 +1,4 @@
+import { APP_NAME } from "@storyforge/shared";
 import { type Database, tables, withTenant } from "@storyforge/db";
 import type { NotifyActivities } from "@storyforge/workflows";
 import { ApplicationFailure } from "@temporalio/activity";
@@ -27,14 +28,14 @@ export function notificationEmail(p: {
   url: string;
 }): { subject: string; html: string; text: string } {
   const subject = p.title;
-  const text = `${p.title}\n\n${p.projectName}\n\n"${p.body}"\n\nOpen in StoryForge: ${p.url}\n`;
+  const text = `${p.title}\n\n${p.projectName}\n\n"${p.body}"\n\nOpen in ${APP_NAME}: ${p.url}\n`;
   const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f6efe6;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#2a2724">
 <table role="presentation" width="100%" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;padding:24px">
 <tr><td>
 <p style="margin:0 0 4px;font-size:13px;color:#6b645c">${esc(p.projectName)}</p>
 <h1 style="margin:0 0 16px;font-size:18px;line-height:1.35">${esc(p.title)}</h1>
 <blockquote style="margin:0 0 20px;padding:12px 14px;background:#f6efe6;border-radius:8px;font-size:15px;line-height:1.5">${esc(p.body)}</blockquote>
-<a href="${esc(p.url)}" style="display:inline-block;background:#2f4a8a;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:600">Open in StoryForge</a>
+<a href="${esc(p.url)}" style="display:inline-block;background:#2f4a8a;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:600">Open in ${esc(APP_NAME)}</a>
 <p style="margin:20px 0 0;font-size:12px;color:#6b645c">You get this because someone mentioned you or replied in a thread you are part of.</p>
 </td></tr></table></body></html>`;
   return { subject, html, text };
@@ -83,7 +84,7 @@ export function createNotifyActivities(deps: NotifyDeps): NotifyActivities {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        text: `${s("title")}: "${s("body")}" <${s("url")}|Open in StoryForge>`,
+        text: `${s("title")}: "${s("body")}" <${s("url")}|Open in ${APP_NAME}>`,
       }),
     });
     if (!res.ok) throw new Error(`Slack webhook error (${res.status})`);

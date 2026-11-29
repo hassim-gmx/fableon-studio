@@ -1,4 +1,4 @@
-# StoryForge
+# FABLEON
 
 Turns an approved Shot Planner into an on-model reference library, one storyboard per scene and a
 final keyframe per shot, with AI review at every step and a person approving every expensive one.

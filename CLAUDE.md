@@ -1,6 +1,6 @@
 # CLAUDE.md: standing rules for this repository
 
-Product: StoryForge. Full brief and plan: `docs/KICKOFF.md`. UX source of truth: `docs/mockup/storyforge-mockup.html`.
+Product: FABLEON. Full brief and plan: `docs/KICKOFF.md`. UX source of truth: `docs/mockup/storyforge-mockup.html`.
 
 ## Workflow
 - Analyse, then present a plan, then wait for explicit approval before writing code or files.
