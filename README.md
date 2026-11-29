@@ -1,12 +1,134 @@
 # FABLEON
 
-Turns an approved Shot Planner into an on-model reference library, one storyboard per scene and a
-final keyframe per shot, with AI review at every step and a person approving every expensive one.
+**From Vision to Every Frame.**
+
+**Live app: https://storyforge-studio-lemon.vercel.app**
+
+FABLEON turns an approved Shot Planner (a PDF listing every scene, shot, character, line and
+emotion) into an on-model reference library, one storyboard per scene and a final keyframe per
+shot. AI reviews every image; a person approves every step that costs money.
+
+## User manual: from sign-in to export
+
+You need a Shot Planner PDF. To try it, use the sample:
+[Shot-Planner_The-Boy-Who-Cried-Wolf.pdf](docs/brief/Shot-Planner_The-Boy-Who-Cried-Wolf.pdf).
+
+The left side of every project lists nine steps. Each step opens when the one before it is
+approved, and anything that costs money shows its price on the button first.
+
+### 1. Sign in
+
+1. Open the [live app](https://storyforge-studio-lemon.vercel.app) and sign in with Google,
+   Microsoft or your email.
+2. Pick your organisation (your studio), or create one. Everyone in the organisation can see its
+   projects.
+
+You land on **Home**: your projects, **Needs my review**, and the team's recent activity.
+
+### 2. Create a project and upload the planner
+
+1. On Home, click **New project**.
+2. Give it a name, drop in the Shot Planner PDF, and set a **budget cap** if you want one.
+3. Click **Create project and read planner**.
+
+### 3. Import: check what was read
+
+FABLEON reads the PDF and checks its own counts against the planner's header: scenes, shots,
+dialogue lines and running time. A green tick means it matches.
+
+- Groups in the shots that are not in the cast table (for example "villagers") are suggested as
+  extras.
+- Anything marked **Check** is worth a look. If the reading went wrong, upload the PDF again.
+
+### 4. Plan and Bible: confirm the story
+
+Review the characters, places and shots that were found. Everything is editable here. When it
+looks right, click **Approve plan and Bible**. This becomes the Production Bible that every image
+is built from.
+
+### 5. Library: approve the look
+
+Click **Draw the library**. The style frame comes first, then each character, the expressions the
+story needs, every place at each time of day, and the key props.
+
+- Open any image to read its AI review, check by check.
+- **Approve** each reference, or **Approve all passed** in one go.
+- Already have character or location art? Upload it here instead of generating it.
+
+### 6. Storyboards: one board per scene
+
+Click **Draw storyboards**. The first scene is drawn first so its look carries into the others.
+
+- Open a panel to see its AI review: each check says **what is wrong** and gives a **suggested
+  change**.
+- **Fix all** redraws the panel once, fixing every problem the review found.
+- To change one detail, pick the dashed-box tool, drag over the area, describe the change and
+  click **Redraw area**. Only that box changes.
+- Every version is kept: go back to an earlier one at any time, free.
+- Happy with a panel the AI still flags? **Approve panel** anyway (you confirm first).
+- When the scene is right, click **Approve** for that board.
+
+### 7. Keyframe run: see the cost first
+
+Click **Plan the keyframe run**. You see how many keyframes will be drawn, the cost and the time,
+before anything starts. Choose scene by scene (recommended) and click **Start the run**.
+
+### 8. Run monitor: watch it work
+
+Progress, thumbnails and an activity feed for each scene. The run pauses after each scene for
+your approval; click **Continue the run** to go on. You can close the tab: it keeps going, and you
+get a notification when it needs you.
+
+### 9. Review keyframes: final images
+
+- Click **Compare** to see a keyframe next to its approved storyboard panel.
+- Fix a detail with the dashed-box tool, or use **Fix all**.
+- **Approve keyframe**, **Approve all passed** for a scene, or **Accept anyway…** with a reason.
+
+### 10. Animatic: play the film
+
+Choose a scene and press **Play**: the keyframes run at the planner's timing, with subtitles.
+Click **Comment at this moment** to leave a note on the timeline.
+
+### 11. Export: download everything
+
+Click **Build the export**. It takes about 20 seconds and costs nothing. Then click **Download
+ZIP**:
+
+| In the ZIP                           | What it is                                                      |
+| ------------------------------------ | --------------------------------------------------------------- |
+| `library/`                           | Approved style frame, characters, expressions, places and props |
+| `storyboards/`                       | One board per scene, with review notes                          |
+| `keyframes/`                         | The approved keyframe for every shot                            |
+| `subtitles/`                         | One subtitle file per scene                                     |
+| `usage-log.csv`, `cost-per-shot.csv` | Every AI call, and what each shot cost                          |
+| `README.txt`                         | What is included, and anything left out                         |
+
+You can also send the export to the voice or video team from the same screen.
+
+### Working with your team
+
+- **Comments:** comment on an area of any image, a pin, or a moment in the animatic, and
+  @mention people. They get a notification with a link to the exact spot.
+- **Settings** (below the nine steps): rename the project, change the budget cap, give people
+  roles (editor, reviewer, viewer), or delete the project.
+- **What the AI has learned:** mistakes found in reviews and your own changes are remembered, so
+  later images avoid them. You can remove a rule or add your own.
+- **Spend:** the left rail always shows what the project has spent against its cap.
+
+### If something looks stuck
+
+- **A step stopped:** it shows a **Resume** button (for example **Resume run**). Work already done
+  is kept.
+- **A redraw or export takes more than a minute:** refresh the page. It keeps running in the
+  background, and the screen updates when it finishes.
+
+## For developers
 
 Brief and plan: [docs/KICKOFF.md](docs/KICKOFF.md). Decisions: [docs/adr/](docs/adr/). Progress:
 [docs/PROGRESS.md](docs/PROGRESS.md).
 
-## Run it locally
+### Run it locally
 
 Requirements: Node 22 (`nvm use`), pnpm 9, Docker.
 
@@ -32,7 +154,7 @@ R2_ENDPOINT=http://localhost:9000
 AUTH_MODE=dev                     # local only: trusts x-dev-tenant-id / x-dev-user-id headers
 ```
 
-## Commands
+### Commands
 
 | Command                                              | What it does                                                          |
 | ---------------------------------------------------- | --------------------------------------------------------------------- |
@@ -45,7 +167,7 @@ AUTH_MODE=dev                     # local only: trusts x-dev-tenant-id / x-dev-u
 | `pnpm spike:model`                                   | Model capability spike (about $0.15, capped at $0.50)                 |
 | `pnpm eval`                                          | Quality gate; available from Phase 4                                  |
 
-## Models it calls
+### Models it calls
 
 All model and GPU calls go through `packages/gateway`, which checks the budget, uses the cache,
 rate-limits, retries transient errors and writes one `usage_log` row per call.
@@ -59,7 +181,7 @@ rate-limits, retries transient errors and writes one `usage_log` row per call.
 Boards, captions, masks, crops, subtitles, review-note PDFs and the export ZIP are made in code:
 they never call a model and cost nothing.
 
-## Where keys go
+### Where keys go
 
 Never commit keys. Only `.env.example` files with empty values are in the repo.
 
@@ -74,7 +196,7 @@ The OpenAI key is read only by the worker. Full account setup: [docs/03-accounts
 Hosted Postgres is Railway (ADR-0005). After the first migration on a hosted database, give the
 runtime role a login (ADR-0002): `STORYFORGE_APP_DB_PASSWORD=<from vault> pnpm db:app-role`.
 
-## Live deploy
+### Live deploy
 
 | Part            | Where                                                         | Image                               |
 | --------------- | ------------------------------------------------------------- | ----------------------------------- |
@@ -89,7 +211,7 @@ Deploy: `railway up --service api` from the repo root (API and worker),
 `vercel deploy --prod` from the repo root for the web app. Production uses the separate
 `apps/api` and `apps/worker` images, Temporal Cloud and Cloudflare R2 (see docs/runbooks/deploy.md).
 
-## Export and hand-off
+### Export and hand-off
 
 The Export step builds one ZIP (streamed to object storage in parts) in the brief's layout:
 
@@ -118,7 +240,7 @@ where `zip_url` and each keyframe `url` in the manifest work for 15 minutes. Ver
 `TRACK_WEBHOOK_SECRET`. Deliveries are retried for about 15 minutes; a 4xx answer (other than 408
 or 429) is not retried. Every attempt is recorded in `webhook_delivery`.
 
-## Layout
+### Layout
 
 ```
 apps/api        Fastify API: auth, tenancy, idempotent mutations, SSE
