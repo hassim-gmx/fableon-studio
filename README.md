@@ -128,31 +128,30 @@ You can also send the export to the voice or video team from the same screen.
 Brief and plan: [docs/KICKOFF.md](docs/KICKOFF.md). Decisions: [docs/adr/](docs/adr/). Progress:
 [docs/PROGRESS.md](docs/PROGRESS.md).
 
-### Run it locally
+### Setup
 
 Requirements: Node 22 (`nvm use`), pnpm 9, Docker.
 
 ```sh
+nvm use
 pnpm install
-cp .env.example .env              # then fill in values (see "Where keys go")
-cp apps/web/.env.example apps/web/.env.local
-pnpm dev                          # Docker stack, migrations, API :4000, worker :4100, web :3000
-pnpm db:seed                      # demo organisation, 5 members, the sample project
-pnpm smoke                        # checks every service; one tiny image call tagged SMOKE
+cp .env.example .env                          # server keys (see "Keys needed")
+cp apps/web/.env.example apps/web/.env.local  # web app keys
+pnpm dev     # Docker stack, migrations, API :4000, worker :4100, web :3000
+pnpm smoke   # checks every service; one tiny image call tagged SMOKE (--skip-image to skip it)
 ```
 
 The local stack (`infra/docker-compose.yml`) runs Postgres 16, Redis 7, the Temporal dev server
-(UI at http://localhost:8233) and SeaweedFS as S3-compatible storage. For the local stack, set:
+(UI at http://localhost:8233) and SeaweedFS as S3-compatible storage. Point the database, Redis,
+storage and Temporal keys at it:
 
-```
-DATABASE_URL=postgresql://storyforge_app:storyforge_app_dev@localhost:5432/storyforge
-DATABASE_URL_UNPOOLED=postgresql://postgres:postgres@localhost:5432/storyforge
-REDIS_URL=redis://localhost:6379
-R2_ACCESS_KEY_ID=storyforge
-R2_SECRET_ACCESS_KEY=storyforge-dev-secret
-R2_ENDPOINT=http://localhost:9000
-AUTH_MODE=dev                     # local only: trusts x-dev-tenant-id / x-dev-user-id headers
-```
+| Key                                                                    | Local stack                                                                                                                |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                         | Postgres on `localhost:5432`, database `storyforge`, runtime role `storyforge_app` (password in `infra/postgres/init.sql`) |
+| `DATABASE_URL_UNPOOLED`                                                | The same database as the owner role `postgres` (used for migrations)                                                       |
+| `REDIS_URL`                                                            | Redis on `localhost:6379`                                                                                                  |
+| `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | SeaweedFS on `localhost:9000`, bucket `storyforge-dev`; the local credentials are in `infra/seaweedfs/s3.json`             |
+| `TEMPORAL_ADDRESS`                                                     | `localhost:7233`                                                                                                           |
 
 ### Commands
 
@@ -181,20 +180,74 @@ rate-limits, retries transient errors and writes one `usage_log` row per call.
 Boards, captions, masks, crops, subtitles, review-note PDFs and the export ZIP are made in code:
 they never call a model and cost nothing.
 
-### Where keys go
+### Keys needed
 
-Never commit keys. Only `.env.example` files with empty values are in the repo.
+Names only: never commit or share values. The repo holds only `.env.example` files, with no secret
+values; deployed values live in Railway (API and worker), Vercel (web) and GitHub Actions (CI).
 
-| File or place                             | Holds                                                                                                                                 |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `.env` (repo root)                        | Server values for API and worker: OpenAI, database, Redis, R2, Temporal, Modal, email (Resend), Slack, Sentry, `TRACK_WEBHOOK_SECRET` |
-| `apps/web/.env.local`                     | Browser-safe values only (`NEXT_PUBLIC_*`) and the Clerk secret for the web server                                                    |
-| Railway / Vercel / Modal / GitHub Actions | The same names, deployed values                                                                                                       |
+**Required to run it**
 
-The OpenAI key is read only by the worker. Full account setup: [docs/03-accounts-env-setup.md](docs/03-accounts-env-setup.md).
+| Key                                                                    | File                             | What it is for                                                              |
+| ---------------------------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------- |
+| `OPENAI_API_KEY`                                                       | `.env`                           | Every model call (read by the worker only)                                  |
+| `DATABASE_URL`                                                         | `.env`                           | Postgres as the runtime role (row-level security applies)                   |
+| `DATABASE_URL_UNPOOLED`                                                | `.env`                           | Postgres as the owner role, for migrations                                  |
+| `REDIS_URL`                                                            | `.env`                           | Live updates, budgets, rate limits                                          |
+| `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | `.env`                           | Image and file storage (Cloudflare R2, or SeaweedFS locally)                |
+| `TEMPORAL_ADDRESS`                                                     | `.env`                           | The workflow engine                                                         |
+| `CLERK_SECRET_KEY`                                                     | `.env` and `apps/web/.env.local` | Sign-in, checked by the API and the web server                              |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`                                    | `apps/web/.env.local`            | Sign-in in the browser                                                      |
+| `NEXT_PUBLIC_API_URL`                                                  | `apps/web/.env.local`            | Where the web app finds the API                                             |
+| `API_PUBLIC_URL`, `WEB_APP_URL`                                        | `.env`                           | The API's and the web app's own addresses (links in emails, allowed origin) |
 
-Hosted Postgres is Railway (ADR-0005). After the first migration on a hosted database, give the
-runtime role a login (ADR-0002): `STORYFORGE_APP_DB_PASSWORD=<from vault> pnpm db:app-role`.
+**Optional (features switch off without them)**
+
+| Key                                                                  | File                          | What it is for                                                  |
+| -------------------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------- |
+| `RESEND_API_KEY`, `EMAIL_FROM`                                       | `.env`                        | Email notifications                                             |
+| `SLACK_WEBHOOK_URL`                                                  | `.env`                        | Slack notifications                                             |
+| `TRACK_WEBHOOK_SECRET`                                               | `.env`                        | Signing export hand-offs to the voice and video tracks          |
+| `CLERK_WEBHOOK_SIGNING_SECRET`                                       | `.env`                        | Keeping members in step with Clerk                              |
+| `MODAL_SCORER_URL`, `MODAL_SCORER_SECRET`                            | `.env`                        | Identity scorer for keyframes (not used in the hackathon build) |
+| `TEMPORAL_NAMESPACE`, `TEMPORAL_API_KEY`, `TEMPORAL_TLS`             | `.env`                        | Temporal Cloud instead of a self-hosted server                  |
+| `R2_ACCOUNT_ID`, `R2_PUBLIC_BASE_URL`                                | `.env`                        | Extra storage settings                                          |
+| `CORS_EXTRA_ORIGINS`                                                 | `.env`                        | More web addresses the API accepts                              |
+| `OPENAI_PROJECT_ID`                                                  | `.env`                        | Usage grouped under one OpenAI project                          |
+| `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN`                               | `.env`, `apps/web/.env.local` | Error reporting                                                 |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`    | `.env`                        | Model call tracing (not wired yet)                              |
+| `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | `.env`, `apps/web/.env.local` | Browser push notifications (not wired yet)                      |
+| `NEXT_PUBLIC_SITE_URL`                                               | `apps/web/.env.local`         | Absolute address for link previews when self-hosting            |
+
+**Settings with safe defaults** (change only to tune): `APP_ENV`, `LOG_LEVEL`, `AUTH_MODE`,
+`API_PORT`, `OPENAI_TEXT_MODEL`, `OPENAI_IMAGE_MODEL`, `BUDGET_CAP_USD`, `BUDGET_WARN_PCT`,
+`BUDGET_HARD_STOP_PCT`, `AUTO_RETRY_MAX`, `REVIEW_PASS_SCORE`, `IDENTITY_SIMILARITY_MIN`,
+`DEFAULT_KEYFRAME_LANE`, `LIVE_LANE_CONCURRENCY`, `LIBRARY_LOCK_QUALITY`,
+`TEMPORAL_TASK_QUEUE_PREFIX`, `WORKER_QUEUES`, `NEXT_PUBLIC_CLERK_SIGN_IN_URL`,
+`NEXT_PUBLIC_CLERK_SIGN_UP_URL`.
+
+Full account setup: [docs/03-accounts-env-setup.md](docs/03-accounts-env-setup.md). Hosted
+Postgres is Railway (ADR-0005); after the first migration on a hosted database, give the runtime
+role a login (ADR-0002) with `pnpm db:app-role`, passing the password from your vault as
+`STORYFORGE_APP_DB_PASSWORD`.
+
+### Run it on the sample input
+
+The sample is the brief's planner, `docs/brief/Shot-Planner_The-Boy-Who-Cried-Wolf.pdf`.
+
+1. Finish **Setup** and fill in the required keys.
+2. Start everything: `pnpm dev`. Wait until the API (:4000), worker (:4100) and web (:3000) are up.
+3. Open http://localhost:3000, sign up, and create an organisation.
+4. On Home, click **New project**, name it, drop in the sample PDF, and click **Create project
+   and read planner**.
+5. On **Import**, check the counts: **3 scenes, 17 shots, 13 dialogue lines, 73 s**, with
+   villagers suggested as extras.
+6. Follow the [user manual](#user-manual-from-sign-in-to-export) from step 4: approve the plan,
+   draw and approve the library, the storyboards and the keyframe run, then **Build the export**
+   and **Download ZIP**.
+
+A full run of the sample costs about $9 in model calls (19 keyframes). To check the pipeline on
+the sample without any model calls, run `pnpm eval`: it reads the sample planner and checks the
+counts, prompts, review rules, boards, subtitles and cost report offline.
 
 ### Live deploy
 
