@@ -19,6 +19,7 @@ export type AuditAction =
   | "run.finished"
   | "run.stopped"
   | "export.ready"
+  | "project.deleted"
   | "lesson.added"
   | "lesson.removed";
 
@@ -49,6 +50,7 @@ const TEXT: Record<AuditAction, (d: Detail) => string> = {
   "run.finished": (d) => `finished the keyframe run${str(d, "note") ? `: ${str(d, "note")}` : ""}`,
   "run.stopped": (d) => `stopped the keyframe run${str(d, "note") ? `: ${str(d, "note")}` : ""}`,
   "export.ready": (d) => `built an export (${plural(num(d, "files"), "file", "files")})`,
+  "project.deleted": (d) => `deleted the project ${str(d, "name")}`.trim(),
   "lesson.added": () => "taught the AI a new rule",
   "lesson.removed": () => "removed a rule the AI had learned",
 };

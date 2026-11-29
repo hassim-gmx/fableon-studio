@@ -60,6 +60,10 @@ export const updateProjectInput = z
   .refine((v) => Object.keys(v).length > 0, "Nothing to update");
 export type UpdateProjectInput = z.infer<typeof updateProjectInput>;
 
+/** Deleting a project is confirmed by typing its name. */
+export const deleteProjectInput = z.object({ confirmName: z.string().trim().min(1).max(120) });
+export type DeleteProjectInput = z.infer<typeof deleteProjectInput>;
+
 export const plannerUpload = z.object({
   key: z.string(),
   url: z.url(),
@@ -118,6 +122,9 @@ export const projectDetailDto = projectSummaryDto.extend({
   steps: z.array(stepStatus),
   myRole: projectRole.nullable(),
   canEdit: z.boolean(),
+  /** Owner or organisation admin: may change the budget and team, and delete the project. */
+  canManage: z.boolean(),
+  createdAt: z.iso.datetime(),
   onlineMemberIds: z.array(z.uuid()),
 });
 export type ProjectDetailDto = z.infer<typeof projectDetailDto>;

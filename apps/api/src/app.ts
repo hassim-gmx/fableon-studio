@@ -8,6 +8,7 @@ import {
   confirmPlannerInput,
   createProjectInput,
   projectListQuery,
+  deleteProjectInput,
   updateProjectInput,
   type ActivityDto,
   type MeDto,
@@ -25,6 +26,7 @@ import { HttpError, registerErrorHandler } from "./errors";
 import { registerClerkWebhooks } from "./routes/webhooks";
 import { ACTIVITY_ACTIONS, activityText } from "./services/audit";
 import { addLesson, listLessons, removeLesson } from "./services/lessons";
+import { deleteProject } from "./services/project-delete";
 import type { Directory } from "./services/directory";
 import {
   createProject,
@@ -409,6 +411,22 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       };
     });
     return reply.status(result.status).send(result.body);
+  });
+
+  app.delete("/v1/projects/:projectId", async (req, reply) => {
+    const principal = await authenticate(req);
+    const { projectId } = projectParams.parse(req.params);
+    const { confirmName } = deleteProjectInput.parse(req.body);
+    await deleteProject(
+      deps.db,
+      await deps.temporal(),
+      principal,
+      projectId,
+      confirmName,
+      deps.queuePrefix,
+      req.id,
+    );
+    return reply.status(204).send();
   });
 
   /** A fresh upload URL for a new planner version (the first one comes with project creation). */

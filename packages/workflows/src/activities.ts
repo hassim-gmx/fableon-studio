@@ -318,3 +318,11 @@ export const NON_RETRYABLE = [
 
 /** Review checks a redraw must fix together: "all" failed or warned checks, or named ones. */
 export type FixChecks = "all" | string[] | null;
+
+export interface ProjectActivities {
+  /** Delete a deleted (archived) project's files and rows; the ledger and audit trail stay. */
+  projectPurge(input: { tenantId: string; projectId: string }): Promise<{
+    files: number;
+    purged: boolean;
+  }>;
+}

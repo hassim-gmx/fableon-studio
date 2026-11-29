@@ -39,7 +39,12 @@ export async function getAccess(
   projectId: string,
 ): Promise<ProjectAccess> {
   const rows = await tx
-    .select({ id: tables.project.id, name: tables.project.name, role: tables.projectMember.role })
+    .select({
+      id: tables.project.id,
+      name: tables.project.name,
+      status: tables.project.status,
+      role: tables.projectMember.role,
+    })
     .from(tables.project)
     .leftJoin(
       tables.projectMember,
@@ -51,7 +56,8 @@ export async function getAccess(
     .where(eq(tables.project.id, projectId))
     .limit(1);
   const row = rows[0];
-  if (!row)
+  // A deleted project is gone for everyone, even while its rows are being purged.
+  if (!row || row.status === "archived")
     throw new HttpError(404, "That project does not exist or you do not have access to it.");
   const admin = principal.orgRole === "org_admin";
   return {
@@ -352,6 +358,8 @@ export async function getProject(
       steps: progress.steps,
       myRole: access.myRole,
       canEdit: access.canEdit,
+      canManage: access.canManage,
+      createdAt: p.createdAt.toISOString(),
       onlineMemberIds: onlineMemberIds.filter(
         (id) => team.some((t) => t.id === id) || id === principal.memberId,
       ),
@@ -428,6 +436,17 @@ export async function updateProject(
         403,
         "Only the project owner or an organisation admin can change the budget or team.",
       );
+    }
+    if (input.budgetCapUsd !== undefined && input.budgetCapUsd !== null) {
+      const spent = await tx.execute<{ total: string | null }>(
+        sql`select coalesce(sum(cost_usd), 0) as total from usage_log where project_id = ${projectId}`,
+      );
+      const total = Number(spent.rows[0]?.total ?? 0);
+      if (input.budgetCapUsd < total)
+        throw new HttpError(
+          422,
+          `The cap cannot be below what is already spent (${total.toFixed(2)} USD).`,
+        );
     }
     if (changesSettings) {
       await tx

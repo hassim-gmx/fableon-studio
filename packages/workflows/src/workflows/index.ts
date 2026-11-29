@@ -7,3 +7,4 @@ export { sceneBoardWorkflow, storyboardsWorkflow } from "./storyboard";
 export { notifyWorkflow } from "./notify";
 export { keyframeRedrawWorkflow, keyframeRunWorkflow } from "./keyframes";
 export { exportWorkflow, sendToTrackWorkflow } from "./export";
+export { projectPurgeWorkflow } from "./project";

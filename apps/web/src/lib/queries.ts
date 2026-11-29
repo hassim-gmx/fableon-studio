@@ -131,6 +131,21 @@ export function useUpdateProject(id: string) {
   });
 }
 
+/** Delete a project for good (typed-name confirmation); every list forgets it at once. */
+export function useDeleteProject(id: string) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (confirmName: string) =>
+      api<null>(`/v1/projects/${id}`, { method: "DELETE", body: { confirmName } }),
+    onSuccess: () => {
+      qc.removeQueries({ queryKey: qk.project(id) });
+      void qc.invalidateQueries({ queryKey: ["projects"] });
+      void qc.invalidateQueries({ queryKey: qk.activity });
+    },
+  });
+}
+
 // --- Plan and Production Bible ----------------------------------------------------------------
 
 export interface PlanView {

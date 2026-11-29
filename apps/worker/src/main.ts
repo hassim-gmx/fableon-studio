@@ -15,6 +15,7 @@ import { createExportActivities } from "./export-activities";
 import { withHeartbeats } from "./heartbeat";
 import { createLibraryActivities } from "./library-activities";
 import { createNotifyActivities } from "./notify-activities";
+import { createProjectActivities } from "./project-activities";
 import { createRunActivities } from "./run-activities";
 
 loadRootEnv();
@@ -86,6 +87,7 @@ const activities = withHeartbeats({
     slackWebhookUrl: env.SLACK_WEBHOOK_URL,
     log: (msg, data) => log.warn(data ?? {}, msg),
   }),
+  ...createProjectActivities({ db: db.db, store }),
 });
 const concurrency: Record<string, number> = {
   text: 32,

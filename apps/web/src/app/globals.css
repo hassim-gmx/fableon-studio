@@ -2056,3 +2056,46 @@ body {
   max-height: 320px;
   overflow-y: auto;
 }
+
+.rail-settings {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--rail-ink);
+  text-decoration: none;
+  font-size: 14px;
+  border-top: 1px solid var(--rail-active);
+}
+.rail-settings svg {
+  justify-self: center;
+}
+.rail-settings:hover,
+.rail-settings[aria-current="page"] {
+  background: var(--rail-active);
+}
+.rail-settings[aria-current="page"] {
+  box-shadow: inset 3px 0 0 var(--mustard);
+}
+@media (max-width: 860px) {
+  .rail-settings {
+    margin-top: 0;
+    border-top: 0;
+    grid-template-columns: 18px auto;
+    white-space: nowrap;
+  }
+}
+.card .meter {
+  background: var(--surface-2);
+}
+.btn.danger {
+  background: var(--fail);
+  border-color: var(--fail);
+  color: #fff;
+}
+.btn.danger:hover {
+  filter: brightness(1.08);
+}

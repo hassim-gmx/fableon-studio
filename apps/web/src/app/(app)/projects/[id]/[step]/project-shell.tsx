@@ -1,7 +1,7 @@
 "use client";
 
 import type { ProjectStep } from "@storyforge/shared";
-import { ChevronLeft, MessageCircle } from "lucide-react";
+import { ChevronLeft, MessageCircle, Settings } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -21,9 +21,10 @@ import { LibraryStep } from "./steps/library-step";
 import { PlanStep } from "./steps/plan-step";
 import { PreflightStep } from "./steps/preflight-step";
 import { RunStep } from "./steps/run-step";
+import { SettingsStep } from "./steps/settings-step";
 
-/** Project shell: rail with the 9 pipeline steps, top bar, and the current step's view. */
-export function ProjectShell({ id, step }: { id: string; step: ProjectStep }) {
+/** Project shell: rail with the 9 pipeline steps and Settings, top bar, and the current view. */
+export function ProjectShell({ id, step }: { id: string; step: ProjectStep | "settings" }) {
   const project = useProject(id);
   const { online } = useProjectEvents(id);
   const router = useRouter();
@@ -92,6 +93,14 @@ export function ProjectShell({ id, step }: { id: string; step: ProjectStep }) {
             );
           })}
         </ol>
+        <Link
+          className="rail-settings"
+          href={`/projects/${p.id}/settings`}
+          aria-current={step === "settings" ? "page" : undefined}
+        >
+          <Settings size={15} aria-hidden />
+          <span>Settings</span>
+        </Link>
         <div className="rail-foot">
           <div className="row between">
             <span>Model spend</span>
@@ -117,10 +126,10 @@ export function ProjectShell({ id, step }: { id: string; step: ProjectStep }) {
         <header className="topbar">
           <div>
             <div className="crumb">
-              {p.name}, step {index + 1} of {p.steps.length}
+              {step === "settings" ? p.name : `${p.name}, step ${index + 1} of ${p.steps.length}`}
             </div>
             <div className="display" style={{ fontWeight: 650, fontSize: 17 }}>
-              {current?.label}
+              {step === "settings" ? "Settings" : current?.label}
             </div>
           </div>
           <div className="grow" />
@@ -153,7 +162,9 @@ export function ProjectShell({ id, step }: { id: string; step: ProjectStep }) {
           />
         ) : null}
         <section className="view">
-          {step === "import" ? (
+          {step === "settings" ? (
+            <SettingsStep p={p} />
+          ) : step === "import" ? (
             <ImportStep p={p} />
           ) : step === "plan" ? (
             <PlanStep p={p} />

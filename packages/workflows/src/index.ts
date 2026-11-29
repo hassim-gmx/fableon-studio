@@ -25,3 +25,6 @@ export const keyframeRunWorkflowId = (runId: string): string => `keyframe-run-${
 export type { KeyframeRedrawInput } from "./workflows/keyframes";
 export type { ExportWorkflowInput, SendToTrackInput } from "./workflows/export";
 export const exportWorkflowId = (exportId: string): string => `export-${exportId}`;
+export type { ProjectPurgeInput } from "./workflows/project";
+/** One purge per project; a repeated delete request finds it already started. */
+export const projectPurgeWorkflowId = (projectId: string): string => `project-purge-${projectId}`;
