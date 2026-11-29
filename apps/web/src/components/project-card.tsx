@@ -1,20 +1,41 @@
 import type { ProjectSummaryDto } from "@storyforge/shared";
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { avatarColor, initials, timeAgo } from "../lib/format";
 import { AvatarStack } from "./avatar";
 
-/** Cover art stands in until the project has approved keyframes to show. */
-function Cover({ id, name }: { id: string; name: string }) {
-  const c = avatarColor(id);
+/**
+ * Card cover, made from the planner itself: a strip of film with the story's scenes as frames, its
+ * cast as poster credits and its logline. Once the project has an image (keyframe, panel or style
+ * frame) that image fills the frame instead.
+ */
+function Cover({ p }: { p: ProjectSummaryDto }) {
+  const c = avatarColor(p.id);
+  const { imageUrl, logline, scenes, cast } = p.cover;
+  const hasText = scenes.length > 0 || logline !== null;
   return (
     <div
-      className="art"
-      style={{
-        background: `linear-gradient(135deg, ${c} 0%, color-mix(in srgb, ${c} 45%, var(--mustard)) 100%)`,
-      }}
+      className={`art cover${imageUrl ? " has-image" : ""}`}
+      style={{ "--hue": c } as CSSProperties}
       aria-hidden
     >
-      {initials(name)}
+      {imageUrl ? <img src={imageUrl} alt="" loading="lazy" decoding="async" /> : null}
+      <span className="perf top" />
+      <span className="perf bottom" />
+      {cast.length ? <div className="credits">{cast.join("  ·  ")}</div> : null}
+      {!imageUrl && scenes.length ? (
+        <div className="frames">
+          {scenes.slice(0, 3).map((s) => (
+            <div className="frame" key={s.code}>
+              <span className="code">{s.code}</span>
+              <b>{s.name}</b>
+              {s.time ? <span className="time">{s.time}</span> : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {!hasText && !imageUrl ? <div className="mono">{initials(p.name)}</div> : null}
+      {logline ? <p className="logline">{logline}</p> : null}
     </div>
   );
 }
@@ -22,7 +43,7 @@ function Cover({ id, name }: { id: string; name: string }) {
 export function ProjectCard({ p }: { p: ProjectSummaryDto }) {
   return (
     <Link className="pcard" href={`/projects/${p.id}/${p.currentStep}`}>
-      <Cover id={p.id} name={p.name} />
+      <Cover p={p} />
       <div className="body">
         <div className="row between" style={{ alignItems: "flex-start" }}>
           <h3>{p.name}</h3>

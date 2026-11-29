@@ -96,6 +96,16 @@ export const plannerDto = z.object({
   uploadedAt: z.iso.datetime(),
 });
 
+/** What a project card shows: the planner's own words and, once one exists, its best image. */
+export const projectCoverDto = z.object({
+  /** A short-lived link to a keyframe, panel or the style frame; null before any image exists. */
+  imageUrl: z.url().nullable(),
+  logline: z.string().nullable(),
+  scenes: z.array(z.object({ code: z.string(), name: z.string(), time: z.string() })).max(6),
+  cast: z.array(z.string()).max(4),
+});
+export type ProjectCoverDto = z.infer<typeof projectCoverDto>;
+
 export const projectSummaryDto = z.object({
   id: z.uuid(),
   name: z.string(),
@@ -110,6 +120,7 @@ export const projectSummaryDto = z.object({
   needsMyReview: z.boolean(),
   createdById: z.uuid().nullable(),
   updatedAt: z.iso.datetime(),
+  cover: projectCoverDto,
 });
 export type ProjectSummaryDto = z.infer<typeof projectSummaryDto>;
 

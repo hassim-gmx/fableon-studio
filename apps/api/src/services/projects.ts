@@ -6,10 +6,12 @@ import type {
   ProjectListDto,
   ProjectListQuery,
   ProjectRole,
+  ProjectCoverDto,
   ProjectSummaryDto,
   TeamMemberDto,
   UpdateProjectInput,
 } from "@storyforge/shared";
+import type { ObjectStore } from "@storyforge/server-kit";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import type { Principal } from "../auth";
@@ -169,7 +171,32 @@ function summaryText(h: Row["header_counts"]): string | null {
   return `${h.scenes} scenes, ${h.shots} shots${h.runtimeSeconds ? `, ${h.runtimeSeconds} s` : ""}`;
 }
 
-function toSummary(r: Row, team: TeamMemberDto[], principal: Principal): ProjectSummaryDto {
+function coverOf(r: Row, imageUrl: string | null): ProjectCoverDto {
+  const t = r.cover_text as
+    | {
+        logline?: string | null;
+        scenes?: { code?: string; name?: string; time?: string }[];
+        cast?: (string | null)[];
+      }
+    | null
+    | undefined;
+  const line = t?.logline?.trim();
+  return {
+    imageUrl,
+    logline: line === undefined || line === "" ? null : line,
+    scenes: (t?.scenes ?? [])
+      .filter((s) => s.code && s.name)
+      .map((s) => ({ code: s.code ?? "", name: s.name ?? "", time: s.time ?? "" })),
+    cast: (t?.cast ?? []).filter((c): c is string => Boolean(c)),
+  };
+}
+
+function toSummary(
+  r: Row,
+  team: TeamMemberDto[],
+  principal: Principal,
+  imageUrl: string | null = null,
+): ProjectSummaryDto {
   const progress = deriveSteps(stepInputs(r));
   const isAdmin = principal.orgRole === "org_admin";
   return {
@@ -186,6 +213,7 @@ function toSummary(r: Row, team: TeamMemberDto[], principal: Principal): Project
     needsMyReview: r.awaiting && (r.on_review_team || isAdmin),
     createdById: r.created_by,
     updatedAt: new Date(r.updated_at).toISOString(),
+    cover: coverOf(r, imageUrl),
   };
 }
 
@@ -194,6 +222,25 @@ function selectProjects(principal: Principal) {
     select p.id, p.name, p.status, p.created_by, p.updated_at,
       (select status from plan where project_id = p.id order by version desc limit 1) as planner_status,
       (select header_counts from plan where project_id = p.id order by version desc limit 1) as header_counts,
+      -- Cover text: only the few planner fields a card needs, never the whole parsed plan.
+      (select jsonb_build_object(
+          'logline', pl.parsed_json->>'logline',
+          'scenes', (select coalesce(jsonb_agg(jsonb_build_object('code', s->>'id', 'name', s->>'name', 'time', s->>'timeOfDay')), '[]'::jsonb)
+                     from (select * from jsonb_array_elements(coalesce(pl.parsed_json->'scenes', '[]'::jsonb)) limit 6) t(s)),
+          'cast', (select coalesce(jsonb_agg(c->>'name'), '[]'::jsonb)
+                   from (select * from jsonb_array_elements(coalesce(pl.parsed_json->'characters', '[]'::jsonb)) limit 4) u(c)))
+        from plan pl where pl.project_id = p.id and pl.parsed_json is not null
+        order by pl.version desc limit 1) as cover_text,
+      -- Cover image: the first shot's keyframe (approved first), else its current panel, else the style frame.
+      coalesce(
+        (select k.image_key from keyframe k join keyframe_run kr on kr.id = k.run_id join shot s on s.id = k.shot_id
+          where kr.project_id = p.id and k.image_key is not null and k.slot = 'start'
+          order by (k.status = 'approved') desc, s.code, k.created_at desc limit 1),
+        (select pv.image_key from shot s join panel_version pv on pv.id = s.current_panel_version_id
+          where s.project_id = p.id and pv.image_key is not null order by s.code limit 1),
+        (select av.image_key from asset a join asset_version av on av.id = coalesce(a.locked_version_id, a.current_version_id)
+          where a.project_id = p.id and a.kind = 'style' and av.image_key is not null limit 1)
+      ) as cover_key,
       (select count(*) from comment_thread ct where ct.project_id = p.id and ct.status = 'open') as open_comments,
       (select count(*) from asset a where a.project_id = p.id) as lib_total,
       (select count(*) from asset a where a.project_id = p.id and a.status = 'approved') as lib_approved,
@@ -239,6 +286,7 @@ export async function listProjects(
   db: Database,
   principal: Principal,
   q: ProjectListQuery,
+  store?: ObjectStore,
 ): Promise<ProjectListDto> {
   return withTenant(db, principal.tenantId, async (tx) => {
     const isAdmin = principal.orgRole === "org_admin";
@@ -291,8 +339,20 @@ export async function listProjects(
       from (${selectProjects(principal)}) x where ${search}`);
     const c = counts.rows[0];
 
+    // HACKATHON-SHORTCUT: the cover is the full-size image behind a fresh signed link, so browsers
+    // download it again on each visit. Production fix: a small thumbnail made when the image is
+    // saved, served through the CDN with a long cache.
+    const covers = await Promise.all(
+      rows.map((r) =>
+        store && typeof r.cover_key === "string" && r.cover_key
+          ? store.presignGet(r.cover_key, 3600).catch(() => null)
+          : Promise.resolve(null),
+      ),
+    );
     return {
-      items: rows.map((r) => toSummary(r, teamMap.get(r.id) ?? [], principal)),
+      items: rows.map((r, i) =>
+        toSummary(r, teamMap.get(r.id) ?? [], principal, covers[i] ?? null),
+      ),
       nextCursor,
       counts: {
         all: Number(c?.all ?? 0),

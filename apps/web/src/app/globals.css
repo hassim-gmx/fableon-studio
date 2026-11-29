@@ -2099,3 +2099,185 @@ body {
 .btn.danger:hover {
   filter: brightness(1.08);
 }
+
+/* Project card cover: a strip of film made from the planner (or its first image). */
+.pcard .cover {
+  position: relative;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  padding: 26px 18px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 400;
+  background:
+    radial-gradient(
+      120% 90% at 85% 10%,
+      color-mix(in srgb, var(--hue) 55%, transparent) 0%,
+      transparent 60%
+    ),
+    radial-gradient(
+      90% 80% at 0% 100%,
+      color-mix(in srgb, var(--mustard) 28%, transparent) 0%,
+      transparent 55%
+    ),
+    linear-gradient(160deg, color-mix(in srgb, var(--hue) 45%, #0c0e13) 0%, #0c0e13 100%);
+}
+.pcard .cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.6s ease;
+}
+.pcard:hover .cover img {
+  transform: scale(1.04);
+}
+.pcard .cover.has-image::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(8, 9, 12, 0.55) 0%,
+    transparent 32%,
+    transparent 52%,
+    rgba(8, 9, 12, 0.82) 100%
+  );
+}
+.pcard .cover > :not(img) {
+  position: relative;
+  z-index: 1;
+}
+.pcard .cover .perf {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 7px;
+  z-index: 2;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 7px,
+    rgba(255, 255, 255, 0.22) 7px 15px,
+    transparent 15px 22px
+  );
+  border-radius: 2px;
+}
+.pcard .cover .perf.top {
+  top: 7px;
+}
+.pcard .cover .perf.bottom {
+  bottom: 7px;
+}
+.pcard .cover .credits {
+  position: absolute;
+  top: 22px;
+  left: 18px;
+  right: 18px;
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--mustard) 70%, #fff);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pcard .cover .frames {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+.pcard .cover .frame {
+  aspect-ratio: 16 / 9;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 6px;
+  padding: 7px 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.1));
+  backdrop-filter: blur(2px);
+  overflow: hidden;
+  transition:
+    transform 0.25s ease,
+    border-color 0.25s ease;
+}
+.pcard:hover .cover .frame:nth-child(2) {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--mustard) 70%, #fff);
+}
+.pcard .cover .frame .code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.6);
+  margin-bottom: auto;
+}
+.pcard .cover .frame b {
+  font-family: var(--font-display);
+  font-size: 13px;
+  line-height: 1.15;
+  font-weight: 650;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.pcard .cover .frame .time {
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.65);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pcard .cover .logline {
+  margin: 0;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 14px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.88);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.pcard .cover.has-image .logline {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 22px;
+}
+.pcard .cover .mono {
+  align-self: center;
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 750;
+  color: rgba(255, 255, 255, 0.92);
+}
+@container (max-width: 380px) {
+  .pcard .cover .frame .time {
+    display: none;
+  }
+  .pcard .cover .frame b {
+    font-size: 11.5px;
+  }
+  .pcard .cover .logline {
+    -webkit-line-clamp: 1;
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pcard .cover img,
+  .pcard .cover .frame {
+    transition: none;
+  }
+  .pcard:hover .cover img,
+  .pcard:hover .cover .frame:nth-child(2) {
+    transform: none;
+  }
+}

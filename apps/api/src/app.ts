@@ -372,7 +372,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   // --- Projects ---------------------------------------------------------------------------------
   app.get("/v1/projects", async (req) => {
     const principal = await authenticate(req);
-    return listProjects(deps.db, principal, projectListQuery.parse(req.query));
+    return listProjects(deps.db, principal, projectListQuery.parse(req.query), deps.store);
   });
 
   app.post("/v1/projects", async (req, reply) => {
