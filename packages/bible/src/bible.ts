@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type PlannerDoc, slugOf } from "./plan";
+import { matchName, type PlannerDoc, resolveNames, slugOf } from "./plan";
 
 /**
  * Enrichment: what the model adds on top of the planner (attribute checklists, landmarks,
@@ -204,10 +204,13 @@ export interface BuildOptions {
  * unknown characters, locations or shots is dropped.
  */
 export function buildBible(
-  plan: PlannerDoc,
+  input: PlannerDoc,
   extra: Enrichment,
   opts: BuildOptions,
 ): Map<string, unknown> {
+  // Short names in shots ("Ren") resolve to the cast table ("Ren Takeda"), or they would be dropped.
+  const plan = resolveNames(input);
+  const castNames = plan.characters.map((c) => c.name);
   const files = new Map<string, unknown>();
   const shots = plan.scenes.flatMap((s) => s.shots.map((shot) => ({ scene: s, shot })));
   const shotIds = new Set(shots.map((s) => s.shot.id));
@@ -253,7 +256,7 @@ export function buildBible(
     }),
   );
 
-  const enrichChar = new Map(extra.characters.map((c) => [slugOf(c.id), c]));
+  const enrichChar = new Map(extra.characters.map((c) => [slugOf(matchName(c.id, castNames)), c]));
   const characters = [
     ...plan.characters.map((c) => ({
       id: slugOf(c.name),
@@ -295,7 +298,8 @@ export function buildBible(
     );
   }
 
-  const enrichLoc = new Map(extra.locations.map((l) => [slugOf(l.id), l]));
+  const placeNames = plan.locations.map((l) => l.name);
+  const enrichLoc = new Map(extra.locations.map((l) => [slugOf(matchName(l.id, placeNames)), l]));
   for (const l of plan.locations) {
     const id = slugOf(l.name);
     const e = enrichLoc.get(id);
@@ -350,7 +354,7 @@ export function buildBible(
       const cast = shot.cast.map(slugOf).filter((id) => characterIds.has(id));
       const faces: Record<string, string> = {};
       for (const f of e?.faces ?? []) {
-        const c = slugOf(f.character);
+        const c = slugOf(matchName(f.character, castNames));
         if (cast.includes(c)) faces[c] = f.expression;
       }
       files.set(

@@ -4,6 +4,7 @@ import {
   extractPlan,
   plannerDoc,
   type StructuredCall,
+  resolveNames,
   validatePlan,
 } from "@storyforge/bible";
 import { extractPdfText } from "@storyforge/bible/pdf";
@@ -109,9 +110,9 @@ export function createIntakeActivities(deps: IntakeDeps): IntakeActivities {
       const bytes = await store.get(plan.sourceObjectKey);
       if (!bytes) throw new Error("The planner file is missing from storage");
       const pdf = await extractPdfText(bytes);
-      const parsed = await extractPlan(
-        caller(input, input.attempt, capUsd),
-        pdf.pages.join("\n\n"),
+      // Stored with short names resolved ("Ren" -> "Ren Takeda"), so every screen shows one name.
+      const parsed = resolveNames(
+        await extractPlan(caller(input, input.attempt, capUsd), pdf.pages.join("\n\n")),
       );
       const report = validatePlan(parsed);
       const shots = parsed.scenes.flatMap((s) => s.shots);

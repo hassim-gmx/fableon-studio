@@ -1,4 +1,4 @@
-import { type PlannerDoc, slugOf } from "./plan";
+import { type PlannerDoc, resolveNames, slugOf } from "./plan";
 
 /**
  * Deterministic checks of the parsed plan against the planner's own header and tables.
@@ -35,7 +35,9 @@ export interface ValidationReport {
 
 const GROUP_WORDS = /(villagers|crowd|people|children|soldiers|guards|townsfolk|farmers|extras)$/i;
 
-export function validatePlan(plan: PlannerDoc): ValidationReport {
+export function validatePlan(input: PlannerDoc): ValidationReport {
+  // "Ren" in a shot is "Ren Takeda" from the cast table: short names are not missing characters.
+  const plan = resolveNames(input);
   const shots = plan.scenes.flatMap((s) => s.shots);
   const dialogueLines = shots.filter((s) => s.dialogue !== null).length;
   const runtime = Math.round(shots.reduce((a, s) => a + s.seconds, 0) * 100) / 100;

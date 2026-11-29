@@ -76,3 +76,45 @@ export function slugOf(name: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 60);
 }
+
+/**
+ * Finds the table entry a short name refers to. Planners often write the full name in the cast or
+ * location table ("Ren Takeda") and a short form in the shot tables ("Ren", "REN"). A short name
+ * matches when every word of it is a whole word of exactly one table name; an ambiguous or unknown
+ * name is returned unchanged, so the checks still flag it.
+ */
+export function matchName(name: string, tableNames: readonly string[]): string {
+  const id = slugOf(name);
+  if (!id) return name;
+  const exact = tableNames.find((n) => slugOf(n) === id);
+  if (exact) return exact;
+  const words = id.split("-");
+  const hits = tableNames.filter((n) => {
+    const tw = slugOf(n).split("-");
+    return words.every((w) => tw.includes(w));
+  });
+  return hits.length === 1 && hits[0] ? hits[0] : name;
+}
+
+/**
+ * The plan with every shot's cast, speaker and location written as in the tables, so the checks
+ * and the Production Bible see one name per character and place. Idempotent.
+ */
+export function resolveNames(plan: PlannerDoc): PlannerDoc {
+  const cast = plan.characters.map((c) => c.name);
+  const places = plan.locations.map((l) => l.name);
+  return {
+    ...plan,
+    scenes: plan.scenes.map((scene) => ({
+      ...scene,
+      shots: scene.shots.map((shot) => ({
+        ...shot,
+        cast: [...new Set(shot.cast.map((n) => matchName(n, cast)))],
+        location: matchName(shot.location, places),
+        dialogue: shot.dialogue
+          ? { ...shot.dialogue, speaker: matchName(shot.dialogue.speaker, cast) }
+          : null,
+      })),
+    })),
+  };
+}

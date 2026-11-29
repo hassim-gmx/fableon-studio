@@ -1,4 +1,10 @@
-import { bibleSummary, schemaFor, type ValidationReport } from "@storyforge/bible";
+import {
+  bibleSummary,
+  plannerDoc,
+  schemaFor,
+  validatePlan,
+  type ValidationReport,
+} from "@storyforge/bible";
 import { type Database, readBible, tables, withTenant, writeBibleFiles } from "@storyforge/db";
 import { publishProjectEvent, type Redis } from "@storyforge/server-kit";
 import { intakeWorkflowId, taskQueue } from "@storyforge/workflows";
@@ -37,6 +43,11 @@ export interface PlanView {
   canEdit: boolean;
 }
 
+function currentReport(parsedJson: unknown): ValidationReport | null {
+  const parsed = plannerDoc.safeParse(parsedJson);
+  return parsed.success ? validatePlan(parsed.data) : null;
+}
+
 export async function getPlan(
   db: Database,
   principal: Principal,
@@ -60,7 +71,8 @@ export async function getPlan(
       version: plan.version,
       status: plan.status,
       error: v.error ?? null,
-      report: v.report ?? null,
+      // Checked again on every read (pure, no model call), so a fixed rule clears old warnings.
+      report: currentReport(plan.parsedJson) ?? v.report ?? null,
       summary: files.size > 0 ? bibleSummary(map) : null,
       bible: Object.fromEntries(
         [...files].map(([p, f]) => [p, { version: f.version, json: f.json }]),
