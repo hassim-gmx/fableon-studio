@@ -21,5 +21,15 @@ for i in $(seq 1 60); do
   printf 's3.bucket.list\n' | weed shell -master=127.0.0.1:9333 2>/dev/null | grep -q "$S3_BUCKET" && break
   sleep 2
 done
+# Deleted files only give their disk space back when a volume is compacted. SeaweedFS waits for 30%
+# garbage by default, which a small hosted disk can never afford, so compact at boot and then every
+# 10 minutes at a 5% threshold. Compaction copies live files only; nothing live is removed.
+(
+  while true; do
+    printf 'lock\nvolume.vacuum -garbageThreshold 0.05\nunlock\n' \
+      | weed shell -master=127.0.0.1:9333 >/dev/null 2>&1 || true
+    sleep 600
+  done
+) &
 envsubst '${PORT} ${ALLOWED_ORIGIN}' < /etc/nginx/storyforge.conf.template > /etc/nginx/nginx.conf
 exec nginx -g 'daemon off;'
