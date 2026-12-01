@@ -370,7 +370,9 @@ export async function redrawKeyframe(
   try {
     await temporal.workflow.start("keyframeRedrawWorkflow", {
       taskQueue: taskQueue(queuePrefix, "workflows"),
-      // One redraw per version: a double click cannot start two.
+      // One redraw per version at a time: a double click cannot start two while one runs. A
+      // redraw that ended without a new version (for example the image API refused it) may be
+      // tried again: a successful one adds a version, so the next attempt gets a new ID.
       workflowId: `keyframe-redraw-${keyframeId}-${rowAttempt}`,
       args: [
         {
@@ -388,7 +390,7 @@ export async function redrawKeyframe(
           fixChecks: change.fixChecks ?? null,
         },
       ],
-      workflowIdReusePolicy: "REJECT_DUPLICATE",
+      workflowIdReusePolicy: "ALLOW_DUPLICATE",
     });
   } catch (err) {
     if (err instanceof Error && err.name === "WorkflowExecutionAlreadyStartedError")

@@ -8,6 +8,8 @@ import {
   composeBoard,
   imageSize,
   patchApply,
+  PATCH_MAX_RATIO,
+  PATCH_MIN_PIXELS,
   patchBox,
   patchInput,
   clock,
@@ -87,7 +89,31 @@ describe("patch edits (change one area, keep every other pixel)", () => {
     expect(box.top + box.height).toBeLessThanOrEqual(864);
     expect(editWidth % 16).toBe(0);
     expect(editHeight % 16).toBe(0);
-    expect(Math.max(editWidth, editHeight)).toBe(1024);
+    expect(Math.max(editWidth, editHeight)).toBeGreaterThanOrEqual(1024);
+    expect(editWidth * editHeight).toBeGreaterThanOrEqual(PATCH_MIN_PIXELS);
+  });
+
+  // Areas like the live ones the image API refused as below its pixel budget (1024x448/560/576).
+  it.each([
+    [{ x: 37, y: 5, w: 34, h: 74 }],
+    [{ x: 36, y: 32, w: 46, h: 63 }],
+    [{ x: 10, y: 40, w: 80, h: 12 }],
+    [{ x: 0, y: 0, w: 100, h: 100 }],
+    [{ x: 41.6, y: 7.9, w: 14, h: 26.4 }],
+    [{ x: 45, y: 0, w: 3, h: 100 }],
+  ])("edits %o at no fewer pixels than the budget, within 3:1", (area) => {
+    const { box, editWidth, editHeight } = patchBox(1536, 864, area);
+    expect(editWidth * editHeight).toBeGreaterThanOrEqual(PATCH_MIN_PIXELS);
+    expect(editWidth % 16).toBe(0);
+    expect(editHeight % 16).toBe(0);
+    expect(Math.max(editWidth, editHeight) / Math.min(editWidth, editHeight)).toBeLessThanOrEqual(
+      PATCH_MAX_RATIO + 0.05,
+    );
+    expect(Math.max(box.width, box.height) / Math.min(box.width, box.height)).toBeLessThanOrEqual(
+      PATCH_MAX_RATIO + 0.01,
+    );
+    expect(box.left + box.width).toBeLessThanOrEqual(1536);
+    expect(box.top + box.height).toBeLessThanOrEqual(864);
   });
 
   it("pastes back only the area: pixels outside it are untouched", async () => {

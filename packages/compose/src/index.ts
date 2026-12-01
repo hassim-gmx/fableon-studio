@@ -216,6 +216,14 @@ export {
   type TimedShot,
   type TimelineShot,
 } from "./text";
-export { type Area as PatchArea, type Box, patchApply, patchBox, patchInput } from "./patch";
+export {
+  type Area as PatchArea,
+  type Box,
+  PATCH_MAX_RATIO,
+  PATCH_MIN_PIXELS,
+  patchApply,
+  patchBox,
+  patchInput,
+} from "./patch";
 export { type ReviewNotesInput, reviewNotesPdf } from "./review-pdf";
 export { ZipWriter } from "./zip";
