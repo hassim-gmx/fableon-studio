@@ -15,7 +15,7 @@ let it play and talk over it.
 | 6 | Pain 3: nobody can check sixty frames by eye | 03 AI review | 1:15 | 6:55 |
 | 7 | Pain 4: drift | 06 boards and keyframes | 1:05 | 8:00 |
 | 8 | Pain 5: money | 08 export and cost | 1:05 | 9:05 |
-| 9 | Pain 6: time | 07 animatic | 1:00 | 10:05 |
+| 9 | Pain 6: time, playable keyframe shots in 27 minutes | 07 animatic | 1:00 | 10:05 |
 | 10 | The brief, line by line | none | 0:50 | 10:55 |
 | 11 | Built to be bought | none | 1:00 | 11:55 |
 | 12 | Thank you and questions | none | 0:45 | 12:40 |
@@ -148,18 +148,19 @@ The whole sample planner cost five dollars eighty-five: library, storyboards, ni
 every review and every retry. Thirty-one cents per approved keyframe. About twelve percent of the
 fifty dollar budget.
 
-## 9. Pain 6: time (1:00)
+## 9. Pain 6: from planner to playable keyframe shots in 27 minutes (1:00)
 
-And time. From uploading the PDF to the last approved keyframe: twenty-seven minutes of working time. That includes
-the time people spent reviewing and approving.
+And time. From planner to playable keyframe shots in twenty-seven minutes: from uploading the PDF to
+the last approved keyframe. That includes the time people spent reviewing and approving; the pauses
+are left out.
 
 A person approves at every gate: the plan, each library reference, each board, each keyframe. And
 you do not have to babysit it. Close the browser in the middle of a run: it keeps going, pauses at
 each scene for approval, and even resumes on its own after an outage.
 
 At the end, the animatic plays the approved keyframes shot by shot, at the planner's timing, with
-subtitles. These are still keyframes, not a video: the video team picks them up from the export. *(point at the
-clip)* Anyone on the team can comment on the exact moment.
+subtitles. *(point at the clip)* They are still frames, ready for the video track: the video team
+picks them up from the export. Anyone on the team can comment on the exact moment.
 
 ## 10. The brief, line by line (0:50)
 
