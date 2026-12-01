@@ -237,12 +237,30 @@ function KeyframeEditor({
   const input = useRef<HTMLInputElement>(null);
   const item = scene.items[index];
   const comments = useTargetComments(projectId, "keyframe", item?.shotId ?? null);
+  // A redraw that ends without a new version did not finish (for example the image API refused
+  // it). Watch the item from the moment it is sent so the person is told and can try again.
+  const [watch, setWatch] = useState<{ versions: number; sawBusy: boolean } | null>(null);
+  const [redrawFailed, setRedrawFailed] = useState(false);
+  const itemBusy = item ? ["generating", "in_review"].includes(item.status) : false;
+  const versionCount = item?.versions.length ?? 0;
+  useEffect(() => {
+    if (!watch) return;
+    if (itemBusy) {
+      if (!watch.sawBusy) setWatch({ ...watch, sawBusy: true });
+      return;
+    }
+    if (!watch.sawBusy) return;
+    setRedrawFailed(versionCount <= watch.versions);
+    setWatch(null);
+  }, [watch, itemBusy, versionCount]);
   useEffect(() => {
     setComment("");
     setFixChecks(null);
     setFixArea(null);
     setHover(null);
     setConfirm(false);
+    setWatch(null);
+    setRedrawFailed(false);
   }, [index]);
   if (!item) return null;
   const k = item.current;
@@ -410,6 +428,8 @@ function KeyframeEditor({
                           setComment("");
                           setFixChecks(null);
                           setFixArea(null);
+                          setRedrawFailed(false);
+                          setWatch({ versions: item.versions.length, sawBusy: false });
                         },
                       },
                     );
@@ -489,6 +509,12 @@ function KeyframeEditor({
                     </span>
                   ) : null}
                   {redraw.isError ? <p className="err">{redraw.error.message}</p> : null}
+                  {redrawFailed && !busy ? (
+                    <p className="err" role="alert">
+                      The redraw did not finish, so nothing changed. Try again; the run monitor
+                      shows the reason.
+                    </p>
+                  ) : null}
                 </form>
               ) : null}
             </>

@@ -19,20 +19,31 @@ export interface Box {
   height: number;
 }
 
-const snap16 = (n: number) => Math.max(256, Math.round(n / 16) * 16);
+/** Image sizes must be divisible by 16; round up so a pixel floor is never undercut. */
+const snap16 = (n: number) => Math.max(256, Math.ceil(n / 16) * 16);
+
+/**
+ * The image API refuses edits below a minimum pixel budget (it rejected 1024x576 in Dec 2026), and
+ * 1024x1024 is the size the library already draws at, so patches are edited at no fewer pixels.
+ */
+export const PATCH_MIN_PIXELS = 1024 * 1024;
+/** The image API accepts aspect ratios up to 3:1; wider crops are grown on their short side. */
+export const PATCH_MAX_RATIO = 3;
 
 /**
  * Crop box around an area (percent of the image), with context around it so the model can match
- * the surroundings, and the size to edit the crop at (longest side `editMax`, divisible by 16).
+ * the surroundings, and the size to edit the crop at: longest side `editMax`, raised when needed
+ * so the edit has at least `minPixels` pixels, both sides divisible by 16.
  */
 export function patchBox(
   width: number,
   height: number,
   area: Area,
-  opts: { context?: number; editMax?: number; minSide?: number } = {},
+  opts: { context?: number; editMax?: number; minSide?: number; minPixels?: number } = {},
 ): { box: Box; editWidth: number; editHeight: number } {
   const context = opts.context ?? 0.6;
   const minSide = opts.minSide ?? 256;
+  const minPixels = opts.minPixels ?? PATCH_MIN_PIXELS;
   const ax = (area.x / 100) * width;
   const ay = (area.y / 100) * height;
   const aw = (area.w / 100) * width;
@@ -40,6 +51,9 @@ export function patchBox(
   // Grow by `context` of the area's size on each side, never below minSide, clamped to the image.
   let w = Math.min(width, Math.max(minSide, aw * (1 + 2 * context)));
   let h = Math.min(height, Math.max(minSide, ah * (1 + 2 * context)));
+  // Keep the crop within the accepted aspect ratio by adding context on its short side.
+  if (w / h > PATCH_MAX_RATIO) h = Math.min(height, w / PATCH_MAX_RATIO);
+  if (h / w > PATCH_MAX_RATIO) w = Math.min(width, h / PATCH_MAX_RATIO);
   w = Math.round(w);
   h = Math.round(h);
   const cx = ax + aw / 2;
@@ -47,7 +61,7 @@ export function patchBox(
   const left = Math.round(Math.max(0, Math.min(width - w, cx - w / 2)));
   const top = Math.round(Math.max(0, Math.min(height - h, cy - h / 2)));
   const editMax = opts.editMax ?? 1024;
-  const s = editMax / Math.max(w, h);
+  const s = Math.max(editMax / Math.max(w, h), Math.sqrt(minPixels / (w * h)));
   return {
     box: { left, top, width: w, height: h },
     editWidth: snap16(w * s),
@@ -62,7 +76,7 @@ export function patchBox(
 export async function patchInput(
   png: Buffer,
   area: Area,
-  opts: { context?: number; editMax?: number } = {},
+  opts: { context?: number; editMax?: number; minPixels?: number } = {},
 ): Promise<{ crop: Buffer; mask: Buffer; box: Box; size: string }> {
   const meta = await sharp(png).metadata();
   const { box, editWidth, editHeight } = patchBox(meta.width, meta.height, area, opts);

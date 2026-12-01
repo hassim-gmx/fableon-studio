@@ -42,6 +42,13 @@
 | Tenant isolation at the API | Pass: another org gets 404 on every project route |
 | Golden path in the browser | Waiting on NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY; Playwright e2e moved to Phase 9 |
 
+## 1 Dec 2026: area fixes refused by the image API (fixed)
+- Found while recording the pitch clips: every area patch and every local Fix all failed live with `OpenAI 400: Invalid size '1024x576'. Requested resolution is below the current minimum pixel budget.` Patches were edited at a longest side of 1024 (about 0.6 MP).
+- Fix: `patchBox` now edits at no fewer than 1024 x 1024 pixels (the size the library already draws at) and keeps crops within 3:1, growing the short side with extra context. Sizes stay divisible by 16. Paste-back is unchanged, so pixels outside the area are still the original.
+- A keyframe redraw that ended without a new version could never be tried again (workflow ID reuse was `REJECT_DUPLICATE`). Now `ALLOW_DUPLICATE`: a running redraw still blocks a second one; a finished one that added a version moves the attempt number on.
+- The keyframe viewer now says when a redraw did not finish instead of silently going back to the old state.
+- Tests: patch sizes for the refused live areas, the retry policy. Full suite green locally (292 tests).
+
 ## Hackathon shortcuts to fix later
 - `AUTH_MODE=dev` lets the local API trust `x-dev-*` headers. Env validation refuses it outside development and test. Fix: none needed in production; remove once Clerk is set up everywhere.
 - Keyframes may pass on the vision review alone when the Modal scorer is not configured (ADR-0003). Production fix: require the identity score.

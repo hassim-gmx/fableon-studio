@@ -23,11 +23,20 @@ let db: DbHandle;
 let redis: Redis;
 let owner: pg.Client;
 let key = 0;
-const started: { type: string; workflowId: string; args: unknown[] }[] = [];
+const started: { type: string; workflowId: string; args: unknown[]; reuse?: string | undefined }[] =
+  [];
 const fakeTemporal = {
   workflow: {
-    start: (type: string, opts: { workflowId: string; args: unknown[] }) => {
-      started.push({ type, workflowId: opts.workflowId, args: opts.args });
+    start: (
+      type: string,
+      opts: { workflowId: string; args: unknown[]; workflowIdReusePolicy?: string },
+    ) => {
+      started.push({
+        type,
+        workflowId: opts.workflowId,
+        args: opts.args,
+        reuse: opts.workflowIdReusePolicy,
+      });
       return Promise.resolve({});
     },
   },
@@ -149,6 +158,8 @@ describe("review keyframes", () => {
     expect(res.statusCode).toBe(202);
     const wf = started.find((s) => s.type === "keyframeRedrawWorkflow");
     expect(wf?.workflowId).toBe(`keyframe-redraw-${KF_PASS}-2`);
+    // A redraw the image API refused leaves no new version; the person can try again.
+    expect(wf?.reuse).toBe("ALLOW_DUPLICATE");
     expect(wf?.args[0]).toMatchObject({
       rowAttempt: 2,
       comment: "softer light on Theo",
