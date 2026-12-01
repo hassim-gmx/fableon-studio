@@ -135,91 +135,86 @@ same crook, in every shot.
 
 ## 8. Pain 5: money (1:05)
 
-Now, money. Cost is one of the four things you're judging, and with most AI tools you just don't
-know what you're spending until the bill comes.
+Efficiency is one of your four criteria, and it is usually a black box.
 
-With FABLEON, you always know the price before you click, and you can see exactly where every cent
-went afterwards. Every button that costs money shows its price. Each project has a budget: you get a
-warning at seventy percent, and it stops at ninety. If something fails, it tries again at most twice,
-and then it asks a person. So it never gets stuck burning money in a loop.
+In FABLEON every cent is known before it is spent and traced after. Every paid button shows its
+price. Each project has a budget cap: it warns at seventy percent and stops at ninety. Automatic
+retries stop at two, then a person decides. No endless loops.
 
-Every call to the AI goes through one place, and that place writes down what it cost and which shot
-it was for. That's how we can show you the cost of every single shot. *(point at the table)*
+Every model call goes through one gateway, which writes one ledger row tagged with the shot it
+served. That is why the export can show the cost of every shot. *(point at the table)*
 
-The whole sample came to five dollars eighty-five. That's everything: the library, the storyboards,
-all nineteen keyframes, every review and every retry. It works out to about thirty-one cents per
-approved keyframe, and we used only around twelve percent of the fifty dollar budget.
+The whole sample planner cost five dollars eighty-five: library, storyboards, nineteen keyframes,
+every review and every retry. Thirty-one cents per approved keyframe. About twelve percent of the
+fifty dollar budget.
 
 ## 9. Pain 6: from planner to playable keyframe shots in 27 minutes (1:00)
 
-And time. We went from the planner to playable keyframe shots in twenty-seven minutes. That's from
-uploading the PDF to approving the last keyframe, and it includes the time we spent checking and
-approving. We've left out the breaks.
+And time. From planner to playable keyframe shots in twenty-seven minutes: from uploading the PDF to
+the last approved keyframe. That includes the time people spent reviewing and approving; the pauses
+are left out.
 
-A person signs off at every step: the plan, the library, each storyboard and each keyframe. But you
-don't have to sit and watch it. You can close the browser in the middle of a run and it carries on.
-It waits for you at the end of each scene, and if something goes down, it picks up again by itself.
+A person approves at every gate: the plan, each library reference, each board, each keyframe. And
+you do not have to babysit it. Close the browser in the middle of a run: it keeps going, pauses at
+each scene for approval, and even resumes on its own after an outage.
 
-At the end, the animatic plays the approved keyframes one shot after another, with the right timing
-and subtitles. *(point at the clip)* These are still images, not a video. The video team takes them
-from the export. And anyone on the team can leave a comment at the exact moment they're looking at.
+At the end, the animatic plays the approved keyframes shot by shot, at the planner's timing, with
+subtitles. *(point at the clip)* They are still frames, ready for the video track: the video team
+picks them up from the export. Anyone on the team can comment on the exact moment.
 
 ## 10. The brief, line by line (0:50)
 
-Here's your brief, point by point. Read the plan. Build the library. One storyboard per scene. AI
-review. Fix a single panel. Show final images as soon as they're ready. Draft or final quality. A
-person approves before anything expensive, every call is logged, and retries stop at two. All of it
-is done.
+Here is your brief, line by line. Read the plan. Build the library. One board per scene. AI review.
+Fix one panel. Final images, shown as soon as they are ready. Draft or final quality. A person before
+every expensive step, every call logged, retries capped at two. All done.
 
-And we built both bonuses too: expression sheets for each character, and a continuity check across
-scenes.
+And both bonuses are built: expression sheets per character, and a continuity check across scenes.
 
 ## 11. Built to be bought (1:00)
 
-One last thing. This isn't a demo. It's something a studio could start using tomorrow.
+Last point. This is not a demo. It is a product a studio can run tomorrow.
 
-Long jobs don't get lost. If you close the tab or a server goes down, the work picks up where it
-left off, and nothing gets drawn twice. Each part of the system can grow on its own as more people
-use it. And every studio's data is kept separate, right down at the database level, with roles from
-owner to viewer and a record of every approval.
+Every long job runs as a durable workflow: close the tab, lose a server, and the work resumes where it
+stopped. Nothing is drawn twice. The API is stateless and each kind of work has its own worker pool,
+so each part scales on its own. Every studio's data is fenced off in the database itself, with roles
+from owner to viewer and an audit trail of every approval.
 
-It's built for teams. You can comment on one exact spot in an image or one moment in the animatic,
-tag a teammate, and everyone sees updates live. The export comes out in your folder layout in about
-twenty seconds, with the usage log and the cost of every shot.
+It is made for teams: comments on an exact area of an image or a moment in the animatic, mentions,
+live updates in every open tab. The export follows your folder layout in about twenty seconds, with
+the usage log and the cost of every shot.
 
-And it's well tested: more than two hundred and eighty automated tests, including one where we
-replace every worker halfway through a run, just to prove nothing breaks.
+And it is tested: more than 280 automated tests, including a chaos test that replaces every worker
+in the middle of a run.
 
 ## 12. Thank you and questions (0:45)
 
-So, to wrap up. Your brief says the two things people hate are re-prompting and checking every frame
-by eye. FABLEON takes both of those away. *(pause)*
+To close. FABLEON takes the two things your brief says people hate, re-prompting and checking every
+frame by eye, and removes them. *(pause)*
 
-You put a Shot Planner in, and you get every final keyframe out: on model, at a price you know, with
-a person in charge of every step. On your sample, that was nineteen out of nineteen keyframes, in
-twenty-seven minutes, for five dollars eighty-five.
+A Shot Planner in, every final frame out: on model, at a known cost, with a person in control of
+every step. On your sample: nineteen of nineteen keyframes, in twenty-seven minutes, for five dollars
+eighty-five.
 
 You can try it right now at fableon-studio.vercel.app, and the code is on GitHub at
-hassim-gmx/fableon-studio. Thank you. I'm happy to take any questions.
+hassim-gmx/fableon-studio. Thank you. I'm happy to take your questions.
 
 ---
 
 ## If you are asked
 
-- **Why is the area fix cheaper?** We only send the small area around the problem to the AI, with
-  fewer reference images than a full redraw, and our own code puts it back into the picture for
-  free. A fix like that costs about five cents.
-- **Can the area fix change anything outside the box?** No. The AI never even sees the rest of the
-  picture, and everything outside the box is kept exactly as it was.
-- **What if the AI review is wrong?** A person can still approve it and give a reason, fix just one
-  area, or go back to any earlier version. Every decision is saved.
-- **Which models?** OpenAI `gpt-6.2-sol` reads the plan, writes and reviews; `gpt-image-2.6-sunburst`
-  draws. Every call to them goes through FABLEON's own gateway.
-- **Why 27 minutes, not the clock time?** We started at 20:27 and approved the last keyframe at
-  21:10, so 43 minutes on the clock. But we stopped twice, for 11 and 5 minutes, to fix an API issue.
-  The run just waited and then carried on. The actual working time was 27 minutes.
-- **Where do the cost figures come from?** From the real amount of text and images in our usage
-  log, multiplied by the model prices we set. The OpenAI billing page has the exact amount.
-- **Does it scale?** For the hackathon, the live version runs on free plans. But the code is built
-  for lots of studios at once: work is split into separate pieces that each grow on their own, long
-  jobs survive failures, and every studio's data is kept apart.
+- **Why is the area fix cheaper?** Only a crop around the area goes to the image model, with fewer
+  reference images than a full redraw, and code does the paste-back for free. A patch costs about
+  five cents.
+- **Can the area fix change anything outside the box?** No. The model never receives the rest of
+  the frame; the paste-back keeps every outside pixel from the original.
+- **What if the AI review is wrong?** A person can approve anyway with a reason, change one area, or
+  go back to any earlier version. Every decision is recorded.
+- **Which models?** OpenAI `gpt-6.2-sol` reads, writes and reviews; `gpt-image-2.6-sunburst` draws.
+  Both are called only through FABLEON's gateway.
+- **Why 27 minutes, not the clock time?** The run started at 20:27 and the last keyframe was
+  approved at 21:10, 43 minutes on the clock. We paused twice, 11 and 5 minutes, while we fixed an
+  API issue; the run waited and carried on. Working time was 27 minutes.
+- **Where do the cost figures come from?** Real token and image counts from the usage log,
+  multiplied by the configured model rates. The OpenAI billing page is the exact figure.
+- **Does it scale?** The live build runs on free tiers for the hackathon; the same code is built for
+  many studios at once: stateless API, durable workflows, separate worker pools, tenant isolation.
