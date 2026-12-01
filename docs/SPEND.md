@@ -27,7 +27,8 @@ Budget: $50 (hard stop at $45).
 | 28 Nov | Keyframe run 1, S01 resumed (Railway): S01_SH03 end frame, one fix, 2 scene reviews | 4 | 34,853 | 5,589 | 2 | 0.2039 |
 | 28 Nov | Keyframe run 1, S02 and S03 (Railway): 11 keyframes and fixes, reviews | 15 | 117,654 | 14,319 | 11 | 0.9324 |
 | 29 Nov | Redraw verification (`pnpm verify:redraw`, Railway): 5 panel redraws, 5 reviews | 10 | 62,536 | 7,846 | 5 | 0.4684 |
-| | **Total** | **267** | | | **150** | **9.1226** |
+| 1 Dec | Patch size fix check on live (pitch clip 2): Fix all on original Wolf S01_SH07, 1 patch, 1 review | 2 | 9,938 | 1,083 | 1 | 0.0613 |
+| | **Total** | **269** | | | **151** | **9.1839** |
 
 Remaining: about $40.96 of $50 (ledger). Keyframe run 1 in total: 29 calls, $1.8685 (estimate $1.98), 19 keyframes: 16 passed, 3 need a person.
 

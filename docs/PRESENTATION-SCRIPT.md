@@ -1,197 +1,182 @@
-# FABLEON presentation script (about 12 to 13 minutes)
+# FABLEON pitch script (about 12 to 13 minutes)
 
-Deck: "FABLEON: what makes it different", 13 slides. Speak at a calm pace, about 130 words a
-minute. Times are targets; the total is about 12 minutes 40 seconds. Pauses are marked *(pause)*.
+Deck: "FABLEON: the pitch", 11 slides. The story is simple: the brief names the pain, and every slide
+shows one pain, how FABLEON answers it, and the proof from a real run. Speak at a calm pace, about
+130 words a minute. Pauses are marked *(pause)*. Every clip loops by itself while its slide is shown;
+let it play and talk over it.
 
-| # | Slide | Time | Running total |
-| --- | --- | --- | --- |
-| 1 | Cover | 0:40 | 0:40 |
-| 2 | The result | 1:10 | 1:50 |
-| 3 | The problem | 1:00 | 2:50 |
-| 4 | The workflow | 1:00 | 3:50 |
-| 5 | The Production Bible | 1:00 | 4:50 |
-| 6 | AI review | 1:00 | 5:50 |
-| 7 | Fix all | 1:15 | 7:05 |
-| 8 | Change one area | 1:00 | 8:05 |
-| 9 | Memory and emotion | 1:05 | 9:10 |
-| 10 | Cost control | 1:00 | 10:10 |
-| 11 | Built for studios, built to scale | 1:05 | 11:15 |
-| 12 | Made in code, ready to hand off | 0:45 | 12:00 |
-| 13 | Close | 0:40 | 12:40 |
+| # | Slide | Clip on screen | Time | Running total |
+| --- | --- | --- | --- | --- |
+| 1 | Fix one thing. Nothing else moves. | 01 area fix | 1:00 | 1:00 |
+| 2 | Why this track exists | none | 1:00 | 2:00 |
+| 3 | Pain 1: fix one detail, break three others | 01 area fix | 1:40 | 3:40 |
+| 4 | Pain 2: the re-prompting loop | 02 Fix all | 1:40 | 5:20 |
+| 5 | Pain 3: nobody can check sixty frames by eye | 03 AI review | 1:15 | 6:35 |
+| 6 | Pain 4: drift | 06 boards and keyframes | 1:10 | 7:45 |
+| 7 | Pain 5: money | 08 export and cost | 1:10 | 8:55 |
+| 8 | Pain 6: time | 07 animatic | 1:00 | 9:55 |
+| 9 | The brief, line by line | none | 0:50 | 10:45 |
+| 10 | Built to be bought | none | 1:05 | 11:50 |
+| 11 | Close | none | 0:40 | 12:30 |
 
 ---
 
-## 1. Cover (0:40)
+## 1. Fix one thing. Nothing else moves. (1:00)
+
+*(Let the clip play for three seconds before you speak.)*
+
+Watch this panel. The review says the red cord is on the sword, not on his wrist. *(pause)*
+
+I draw a box around it, and I type what I want. One line. Redraw area.
+
+Only that patch goes to the image model. The rest of the frame is never sent, so it cannot change.
+His face, his pose, the rain, the shrine: every pixel outside the box is exactly as it was.
+
+The review score goes from 84 to 92. The failed check now passes. It cost about five cents.
 
 Good morning. This is FABLEON: from vision to every frame.
 
-Every animated film starts with a Shot Planner: a document that lists every scene, every shot,
-every character, every line of dialogue and the emotion behind it. FABLEON takes that approved
-planner and turns it into the pictures a production actually needs: an on-model reference library,
-a storyboard for every scene, and a final keyframe for every shot. *(pause)*
+## 2. Why this track exists (1:00)
 
-Let me start with what it delivered.
+Your brief starts with one sentence that every artist in this room has lived. *(read the quote)*
 
-## 2. The result (1:10)
+"Generating one beautiful image is easy. Generating sixty where the same boy has the same face, hair
+and clothes in every shot is not. People end up re-prompting and checking every frame by eye."
 
-We gave FABLEON the brief's sample planner, "The Boy Who Cried Wolf": three scenes, seventeen shots,
-seventy-three seconds of film.
+That is the job. And you told us how you would judge it: quality, efficiency, completeness and ease
+of use.
 
-Forty-three minutes later, all nineteen keyframes were approved. That is seventeen shots, plus end
-frames for the two shots where the camera moves. Those forty-three minutes include the time people
-spent reviewing and approving.
+Here is our answer to each, measured on your sample planner. Quality: 19 of 19 keyframes approved,
+on model. Efficiency: 31 cents per approved keyframe. Completeness: the whole film, library to final
+frames, in 43 minutes. Ease of use: a fix is one click.
 
-The whole film cost five dollars eighty-five in model calls. That is about thirty-one cents per
-approved keyframe, with the library, the storyboards, every review and every retry included.
+Let me take the daily pains one at a time: the pain, how FABLEON answers it, and the proof.
 
-Nine in ten keyframes were right the first time, and so were eighty-six percent of the library
-references. *(pause)* And not a single word in any image was drawn by the image model: every
-caption is typeset in code.
+## 3. Pain 1: fix one detail, break three others (1:40)
 
-So how does it get there?
+This is the pain everyone knows. You ask for one small change, and most AI image tools redraw the
+whole picture. The face drifts. The pose moves. The light shifts. You fixed one thing and broke three.
 
-## 3. The problem (1:00)
+FABLEON never does that. You drag a box around the detail and describe the change. FABLEON cuts out
+that area, with a margin of context around it so the model can match the surroundings, and sends
+only that patch. When it comes back, our code pastes it into the original with a soft edge.
 
-Planning a film shot by shot is the easy part. Keeping every frame on model is the hard part.
+*(point at the clip)* The model never sees the rest of the frame, so it cannot change it. That is
+not a prompt asking it to be careful. It is a guarantee.
 
-Anyone who has tried to turn a planner into images, prompt by prompt, hits four walls.
+And it is cheaper: a small patch costs a fraction of a full redraw. Here, about five cents. The
+wardrobe check went from fail to pass, the score from 84 to 92.
 
-Drift: the boy's face, his clothes, his shepherd's crook change from one shot to the next.
+If you do not like the result, every earlier version is one click away, and going back is free.
 
-Overacting: image models push every emotion to the maximum. "Worried" comes out as terror.
+## 4. Pain 2: the re-prompting loop (1:40)
 
-Blind redraws: you ask for one small fix and two new mistakes appear somewhere else.
+The second pain is the loop. Prompt, look, prompt again, and the same mistake comes back. That
+happens because most AI image tools forget why the last try failed.
 
-And unknown cost: nobody can tell you what a frame cost, or stop the spending before it happens.
+FABLEON's review lists every problem with a suggested change. One click on Fix all repairs all of
+them in a single redraw, and FABLEON decides how. If the problem is the whole picture, like the wrong
+framing or a missing character, it draws the frame again from the approved references, with every
+fix numbered. If the problems are local, like a prop or a hand, it patches them in place. Either way,
+the redraw is told exactly why the last version failed.
 
-FABLEON answers all four. AI checks every image against the plan, and a person approves every step
-that costs money.
+Then it remembers. Every mistake the review finds, and every correction a person makes, becomes a
+lesson, filed under the character, the shot size or the shot. Later images are told to avoid it, and
+later reviews check it closely. The team can read these rules, delete them, or write their own.
 
-## 4. The workflow (1:00)
+We measured it on real failed panels: repeated problems after a redraw fell from five to one. The
+sample film taught FABLEON 24 lessons.
 
-Here is the workflow: nine steps, from import to export.
+## 5. Pain 3: nobody can check sixty frames by eye (1:15)
 
-You upload the planner, and FABLEON reads it. You approve the plan. It draws the library: the style
-frame first, then the characters, their expressions, every place at every time of day, and the
-props. Then the storyboards, one per scene. Then the keyframe run, scene by scene.
+Third pain: checking every frame by eye. It is slow, and a wrong prop or an overacted face still
+slips through.
 
-Notice the gates. Every step that spends money waits for a person, and shows its price before it
-starts. You can close the browser in the middle of a run: it keeps going, it pauses at each scene
-for approval, and it even resumes on its own after an outage.
+FABLEON reviews every panel and every keyframe with eleven checks: the story beat, the right
+characters, faces against the references, clothes and props, expression, framing, place and time of
+day, continuity with the neighbouring shots, anatomy, the story's rules, and no text in the image.
 
-At the end there is an animatic to play the film, and an export for the next teams.
+A check never just says fail. It says what is wrong, it suggests the change, and it draws a box on
+the spot. *(point at the clip)*
 
-## 5. The Production Bible (1:00)
+It even reads how strong each emotion should be from the planner's own words, one to five. "Bored,
+muttered" is a one. "Fear, shouting" is a four. So "worried" never comes out as terror.
 
-The first method is the Production Bible. It is why the images stay consistent.
+The result: 89 percent of keyframes were right the first time. People only look at what the AI flags.
 
-When FABLEON reads the planner, it checks itself against the planner's own header. On the sample:
-three scenes, seventeen shots, thirteen lines of dialogue, seventy-three seconds. Every number
-matched before a single image was drawn.
+## 6. Pain 4: drift (1:10)
 
-The plan then becomes the Bible: small, versioned files for every character, place and shot, which
-a person can edit and approve. Nobody writes prompts by hand. Every image request is assembled in
-code from the Bible and the approved references. Even details are handled: when the shot table
-says "REN" and the cast table says "Ren Takeda", FABLEON knows it is the same person.
+Fourth pain: drift. Your brief says it: describing a face in words alone drifts.
 
-## 6. AI review (1:00)
+So in FABLEON nobody writes prompts. It reads the planner and checks itself against the planner's
+own header: three scenes, seventeen shots, thirteen lines of dialogue, seventy-three seconds. All
+matched before a single image is drawn.
 
-The second method: every image is reviewed by AI, check by check.
+The plan becomes the Production Bible: small, versioned files for every character, place and shot,
+which a person approves. Every image request is assembled in code from the Bible plus the approved
+reference images. When the shot table says "REN" and the cast list says "Ren Takeda", FABLEON knows it
+is the same person.
 
-Eleven checks for every panel and keyframe: the story beat, the right characters, their faces,
-their clothes and props, the expression, the framing, the place and time of day, continuity with
-the neighbouring shots, anatomy, the story's rules, and no text in the image.
+*(point at the clip)* One storyboard per scene, and 19 of 19 keyframes approved: the same boy, the
+same crook, in every shot.
 
-And a check never just says "fail". It says what is wrong: "Theo's crook is missing from his right
-hand". It suggests the change: "put the wooden crook in his right hand". And it draws a box where
-the problem is.
+## 7. Pain 5: money (1:10)
 
-That turns review from a guessing game into a one-click fix.
+Efficiency is one of your four criteria, and it is usually a black box.
 
-## 7. Fix all (1:15)
+In FABLEON every cent is known before it is spent and traced after. Every paid button shows its
+price. Each project has a budget cap: it warns at seventy percent and stops at ninety. Automatic
+retries stop at two, then a person decides. No endless loops.
 
-Which brings us to the third method: Fix all.
+Every model call goes through one gateway, which writes one ledger row tagged with the shot it
+served. That is why the export can show the cost of every shot. *(point at the table)*
 
-One click fixes every problem the review found, in a single redraw. And FABLEON decides how to fix
-it, not the user.
+The whole sample film cost five dollars eighty-five: library, storyboards, nineteen keyframes,
+every review and every retry. Thirty-one cents per approved keyframe. About twelve percent of the
+fifty dollar budget.
 
-If the problem is the whole picture, like the wrong framing or a missing character, an edit cannot
-fix it, so the panel is drawn again from the references, with every fix numbered. If the problems
-are local, like a prop or a hand, they are patched together in one area. Either way, the redraw is
-told why the last version failed, so it does not repeat it. *(pause)*
+## 8. Pain 6: time (1:00)
 
-We measured this on real failed panels. Repeated problems after a redraw fell from five to one. And
-on the latest sample run, six redraws in total were all it took to get nineteen out of nineteen
-keyframes approved.
+And time. From uploading the PDF to the last approved keyframe: forty-three minutes. That includes
+the time people spent reviewing and approving.
 
-## 8. Change one area (1:00)
+A person approves at every gate: the plan, each library reference, each board, each keyframe. And
+you do not have to babysit it. Close the browser in the middle of a run: it keeps going, pauses at
+each scene for approval, and even resumes on its own after an outage.
 
-The fourth method answers the most frustrating thing in AI images: you ask for a tiny change, and
-the whole picture collapses.
+At the end, the animatic plays the film at the planner's timing, with subtitles. *(point at the
+clip)* Anyone on the team can comment on the exact moment.
 
-In FABLEON you drag a box around the detail and describe the change. Only a small patch, with a
-little context around it, goes to the image model. The model paints just that patch, and then our
-code pastes it back with a soft edge.
+## 9. The brief, line by line (0:50)
 
-Every pixel outside the box is the original. The model never sees the rest of the frame, so it
-cannot change it. It costs about eight cents, and every earlier version is one click away, for free.
+Here is your brief, line by line. Read the plan. Build the library. One board per scene. AI review.
+Fix one panel. Final images, shown as soon as they are ready. Draft or final quality. A person before
+every expensive step, every call logged, retries capped at two. All done.
 
-## 9. Memory and emotion (1:05)
+And both bonuses are built: expression sheets per character, and a continuity check across scenes.
 
-Two more methods, both about getting smarter as the film goes on.
+## 10. Built to be bought (1:05)
 
-First, memory. When a review finds a mistake, or a person makes a correction, FABLEON keeps it as a
-lesson, filed under the character, the shot size or the shot. Later images are told to avoid it,
-and later reviews check it closely. The team can see these rules, remove them or write their own.
+Last point. This is not a demo. It is a product a studio can run tomorrow.
 
-Second, emotion. FABLEON reads the strength of each emotion from the planner's own words. "Bored,
-muttered" is a one out of five. "Fake panic, over-acted" is a theatrical three. "Fear, shouting" is
-a four. In a family film it never goes past four: no grimaces, no bared teeth. And the reviewer
-flags any face that is stronger than asked.
+Every long job runs as a durable workflow: close the tab, lose a server, and the work resumes where it
+stopped. Nothing is drawn twice. The API is stateless and each kind of work has its own worker pool,
+so each part scales on its own. Every studio's data is fenced off in the database itself, with roles
+from owner to viewer and an audit trail of every approval.
 
-## 10. Cost control (1:00)
+It is made for teams: comments on an exact area of an image or a moment in the animatic, mentions,
+live updates in every open tab. The export follows your folder layout in about twenty seconds, with
+the usage log and the cost of every shot.
 
-Now, money. In FABLEON every cent is known before it is spent, and traced afterwards.
+And it is tested: more than 280 automated tests, including a chaos test that replaces every worker
+in the middle of a run.
 
-Every paid step shows its price first. Each project has a budget cap: it warns at seventy percent
-and stops at ninety. An item is fixed automatically at most twice, then a person decides: no
-endless retry loops.
+## 11. Close (0:40)
 
-Every model call passes through one gateway. It checks the budget, serves identical requests from a
-cache for free, and writes one ledger row per call, tagged with the shot it served. That is how the
-export can tell you exactly what each shot cost: thirty-one cents per approved keyframe on the
-sample.
+So: no more re-prompting. No more checking every frame by eye. *(pause)*
 
-## 11. Built for studios, built to scale (1:05)
-
-This is production software, built for a whole team.
-
-Every long job runs as a durable workflow on Temporal. Close the tab, lose a server, have an outage:
-the work resumes where it stopped, and nothing is drawn twice. We test exactly that, with a chaos
-test that replaces every worker in the middle of a run.
-
-The API is stateless and each kind of work has its own worker pool, so each part scales on its own.
-Every studio's data is fenced off at the database level.
-
-And it is built for teams: comments on an exact area of an image or a moment in the animatic,
-mentions that land on that spot, roles for owners, editors, reviewers and viewers, live updates in
-every open tab, and an audit trail of every approval. More than two hundred and eighty automated
-tests run on every change.
-
-## 12. Made in code, ready to hand off (0:45)
-
-Two last things. Image models misspell text, so FABLEON never asks them for any. Boards, captions,
-subtitles, review notes and the animatic are all made in code: exact every time, and free.
-
-And when the film is approved, the export is built in about twenty seconds, in the brief's folder
-layout, with the usage log and the cost of every shot. It is delivered automatically to the voice
-and video teams with a signed webhook.
-
-## 13. Close (0:40)
-
-So that is FABLEON. A Shot Planner in, every final frame out: on model, at a known cost, with a
-person in control of every step. Forty-three minutes and under six dollars for the sample film.
-*(pause)*
+A Shot Planner in, every final frame out: on model, at a known cost, with a person in control of
+every step. Nineteen of nineteen keyframes, in forty-three minutes, for five dollars eighty-five.
 
 You can try it now at fableon-studio.vercel.app, and the code is on GitHub at
 hassim-gmx/fableon-studio. Thank you.
@@ -200,12 +185,15 @@ hassim-gmx/fableon-studio. Thank you.
 
 ## If you are asked
 
-- **Why these models?** OpenAI `gpt-6.2-sol` reads, writes and reviews; `gpt-image-2.6-sunburst`
-  draws. Both are called only through FABLEON's gateway.
+- **Why is the area fix cheaper?** Only a small crop goes to the image model, and the output is
+  small. Code does the paste-back for free.
+- **Can the area fix change anything outside the box?** No. The model never receives the rest of
+  the frame; the paste-back keeps every outside pixel from the original.
+- **What if the AI review is wrong?** A person can approve anyway with a reason, change one area, or
+  go back to any earlier version. Every decision is recorded.
+- **Which models?** OpenAI `gpt-6.2-sol` reads, writes and reviews; `gpt-image-2.6-sunburst` draws.
+  Both are called only through FABLEON's gateway.
 - **Where do the cost figures come from?** Real token and image counts from the usage log,
   multiplied by the configured model rates. The OpenAI billing page is the exact figure.
-- **What if the AI is wrong?** A person can approve anyway with a reason, change one area, or
-  revert to any earlier version. Every decision is recorded.
-- **Does it scale?** The live build runs on free tiers for the hackathon; the same code is
-  designed for many studios at once: stateless API, durable workflows, separate worker pools,
-  tenant isolation.
+- **Does it scale?** The live build runs on free tiers for the hackathon; the same code is built for
+  many studios at once: stateless API, durable workflows, separate worker pools, tenant isolation.

@@ -51,3 +51,6 @@ backups/
 .env*
 # Source brand kit: only the files the app needs are copied into apps/web.
 fableon-brand-kit/
+
+# Local presentation recordings (large media, not source)
+presentation-clips/
