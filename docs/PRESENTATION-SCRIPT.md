@@ -11,7 +11,7 @@ let it play and talk over it.
 | 2 | Why this track exists | none | 1:00 | 1:40 |
 | 3 | Meet FABLEON | none | 0:50 | 2:30 |
 | 4 | Pain 1: fix one detail, break three others | 01 area fix | 1:40 | 4:10 |
-| 5 | Pain 2: the re-prompting loop | 02 Fix all | 1:30 | 5:40 |
+| 5 | Pain 2: the re-prompting loop | 02 Fix all, then 04 lessons on click | 1:30 | 5:40 |
 | 6 | Pain 3: nobody can check sixty frames by eye | 03 AI review | 1:15 | 6:55 |
 | 7 | Pain 4: drift | 06 boards and keyframes | 1:05 | 8:00 |
 | 8 | Pain 5: money | 08 export and cost | 1:05 | 9:05 |
@@ -90,7 +90,7 @@ framing or a missing character, it draws the frame again from the approved refer
 fix numbered. If the problems are local, like a prop or a hand, it patches them in place. Either way,
 the redraw is told exactly why the last version failed.
 
-Then it remembers. Every mistake the review finds, and every correction a person makes, becomes a
+*(click: the lessons clip replaces the Fix all clip)* Then it remembers. Every mistake the review finds, and every correction a person makes, becomes a
 lesson, filed under the character, the shot size or the shot. Later images are told to avoid it, and
 later reviews check it closely. The team can read these rules, delete them, or write their own.
 
