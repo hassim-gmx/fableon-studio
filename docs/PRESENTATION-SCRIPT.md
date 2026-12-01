@@ -44,7 +44,7 @@ That is the job. And you told us how you would judge it: quality, efficiency, co
 of use.
 
 Here is our answer to each, measured on your sample planner. Quality: 19 of 19 keyframes approved,
-on model. Efficiency: 31 cents per approved keyframe. Completeness: the whole film, library to final
+on model. Efficiency: 31 cents per approved keyframe. Completeness: every keyframe, library to final
 frames, in 27 minutes. Ease of use: a fix is one click.
 
 Let me take the daily pains one at a time: the pain, how FABLEON answers it, and the proof.
@@ -57,7 +57,7 @@ Read: it reads the planner, checks every count against the planner's own header,
 a Production Bible that a person approves. Build: the library, style frame first, then characters,
 expressions, places and props, and one storyboard per scene. Run: the final keyframes, scene by
 scene, each one reviewed by AI and fixed in one click when something is wrong. Deliver: an animatic
-to play the film, and an export for the voice and video teams.
+that plays the keyframes shot by shot, and an export for the voice and video teams.
 
 Across all of it, a person approves every step that costs money, and sees the price first. Now, the
 pains it removes, one at a time.
@@ -98,7 +98,7 @@ later reviews check it closely. The team can read these rules, delete them, or w
 one patch, and the keyframe passes.
 
 We measured it on real failed panels: repeated problems after a redraw fell from five to one. The
-sample film taught FABLEON 24 lessons.
+sample run taught FABLEON 24 lessons.
 
 ## 6. Pain 3: nobody can check sixty frames by eye (1:15)
 
@@ -144,7 +144,7 @@ retries stop at two, then a person decides. No endless loops.
 Every model call goes through one gateway, which writes one ledger row tagged with the shot it
 served. That is why the export can show the cost of every shot. *(point at the table)*
 
-The whole sample film cost five dollars eighty-five: library, storyboards, nineteen keyframes,
+The whole sample planner cost five dollars eighty-five: library, storyboards, nineteen keyframes,
 every review and every retry. Thirty-one cents per approved keyframe. About twelve percent of the
 fifty dollar budget.
 
@@ -157,7 +157,8 @@ A person approves at every gate: the plan, each library reference, each board, e
 you do not have to babysit it. Close the browser in the middle of a run: it keeps going, pauses at
 each scene for approval, and even resumes on its own after an outage.
 
-At the end, the animatic plays the film at the planner's timing, with subtitles. *(point at the
+At the end, the animatic plays the approved keyframes shot by shot, at the planner's timing, with
+subtitles. These are still keyframes, not a video: the video team picks them up from the export. *(point at the
 clip)* Anyone on the team can comment on the exact moment.
 
 ## 10. The brief, line by line (0:50)
