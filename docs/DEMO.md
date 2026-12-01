@@ -91,6 +91,6 @@ shot 6 (skip the pre-flight). Keep shot 5 whole: it shows the newest features.
 Latest sample run, 29 Nov 2026: $5.85 in model calls (168 logged calls); about $0.31 per approved
 keyframe including the library, boards and every retry; 19 of 19 keyframes approved (17 shots plus 2
 end frames for moving shots); right first time: 86% of library references, 76% of panels and 89% of
-keyframes; 43 minutes from PDF to the last approved keyframe. Redraws after the Fix all change, on 5 real failed panels: problems repeated after
+keyframes; 27 minutes of working time from PDF to the last approved keyframe (43 on the clock, 16 minutes paused). Redraws after the Fix all change, on 5 real failed panels: problems repeated after
 a redraw fell from 5 to 1, and passes after one redraw rose from 2 to 3. Read the final cost figures
 off the Export screen after rebuilding the export.

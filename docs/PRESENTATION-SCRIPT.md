@@ -45,7 +45,7 @@ of use.
 
 Here is our answer to each, measured on your sample planner. Quality: 19 of 19 keyframes approved,
 on model. Efficiency: 31 cents per approved keyframe. Completeness: the whole film, library to final
-frames, in 43 minutes. Ease of use: a fix is one click.
+frames, in 27 minutes. Ease of use: a fix is one click.
 
 Let me take the daily pains one at a time: the pain, how FABLEON answers it, and the proof.
 
@@ -150,7 +150,7 @@ fifty dollar budget.
 
 ## 9. Pain 6: time (1:00)
 
-And time. From uploading the PDF to the last approved keyframe: forty-three minutes. That includes
+And time. From uploading the PDF to the last approved keyframe: twenty-seven minutes of working time. That includes
 the time people spent reviewing and approving.
 
 A person approves at every gate: the plan, each library reference, each board, each keyframe. And
@@ -190,7 +190,7 @@ To close. FABLEON takes the two things your brief says people hate, re-prompting
 frame by eye, and removes them. *(pause)*
 
 A Shot Planner in, every final frame out: on model, at a known cost, with a person in control of
-every step. On your sample: nineteen of nineteen keyframes, in forty-three minutes, for five dollars
+every step. On your sample: nineteen of nineteen keyframes, in twenty-seven minutes, for five dollars
 eighty-five.
 
 You can try it right now at fableon-studio.vercel.app, and the code is on GitHub at
@@ -209,6 +209,9 @@ hassim-gmx/fableon-studio. Thank you. I'm happy to take your questions.
   go back to any earlier version. Every decision is recorded.
 - **Which models?** OpenAI `gpt-6.2-sol` reads, writes and reviews; `gpt-image-2.6-sunburst` draws.
   Both are called only through FABLEON's gateway.
+- **Why 27 minutes, not the clock time?** The run started at 20:27 and the last keyframe was
+  approved at 21:10, 43 minutes on the clock. We paused twice, 11 and 5 minutes, while we fixed an
+  API issue; the run waited and carried on. Working time was 27 minutes.
 - **Where do the cost figures come from?** Real token and image counts from the usage log,
   multiplied by the configured model rates. The OpenAI billing page is the exact figure.
 - **Does it scale?** The live build runs on free tiers for the hackathon; the same code is built for

@@ -45,7 +45,7 @@ Latest end-to-end run of the sample planner (29 Nov 2026):
 - Right first time: 86% of library references (30 of 35), 76% of panels (13 of 17), 89% of
   keyframes (17 of 19). The rest were fixed by 5 library fixes, 4 panel redraws and 2 keyframe
   redraws.
-- 43 minutes from uploading the PDF to the last approved keyframe, including review time.
+- 27 minutes of working time from uploading the PDF to the last approved keyframe, including review time (43 on the clock, with a 16-minute pause in between).
 
 ## Before submitting
 
