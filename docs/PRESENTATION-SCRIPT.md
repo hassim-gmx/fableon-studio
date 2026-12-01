@@ -218,7 +218,7 @@ hassim-gmx/fableon-studio. Thank you. I'm happy to take any questions.
 - **Why 27 minutes, not the clock time?** We started at 20:27 and approved the last keyframe at
   21:10, so 43 minutes on the clock. But we stopped twice, for 11 and 5 minutes, to fix an API issue.
   The run just waited and then carried on. The actual working time was 27 minutes.
-- **Where do the cost figures come from?** From the real number of words and images in our usage
+- **Where do the cost figures come from?** From the real amount of text and images in our usage
   log, multiplied by the model prices we set. The OpenAI billing page has the exact amount.
 - **Does it scale?** For the hackathon, the live version runs on free plans. But the code is built
   for lots of studios at once: work is split into separate pieces that each grow on their own, long
